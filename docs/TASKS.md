@@ -57,9 +57,9 @@ Cloud tasks: briefs and status in `docs/CLOUD_TASKS.md`. Live-data and schedulin
 |---|---|---|
 | C1 | Read-only Kite tool allowlist and safety tests (`src/bam/agents/tools.py`) | Done 3 Nov 2026 (cloud; 317 safety tests; merged; 3 owner questions open) |
 | C2 | Findings store, SQLite (`src/bam/agents/findings.py`) | Done 3 Nov 2026 (cloud; 95 tests; merged; 6 owner questions open) |
-| C3 | `bam-data` tool functions (sourced, read-only results) | Queued (cloud) |
-| C4 | BAM Tracker: snapshot → findings (deterministic) | Queued (cloud) |
-| C5 | Verifier: deterministic checks of findings against their sources | Queued (cloud) |
-| C6 | Agent usage and token log (SQLite) | Queued (cloud) |
-| C7 | Agent SDK wiring: roster, models, tool allowlists, `bam-data` as SDK MCP server, dry-run orchestrator | After C3–C6 |
+| C3 | `bam-data` tool functions (sourced, read-only results) | Done 3 Nov 2026 (cloud; merged after a real-data end-to-end check) |
+| C4 | BAM Tracker: snapshot → findings (deterministic) | Done 3 Nov 2026 (cloud; merged after a real-data end-to-end check) |
+| C5 | Verifier: deterministic checks of findings against their sources | Done 3 Nov 2026 (cloud; merged after a real-data end-to-end check) |
+| C6 | Agent usage and token log (SQLite) | Done 3 Nov 2026 (cloud; merged after a real-data end-to-end check) |
+| C7 | Agent SDK wiring: roster, models, tool allowlists, `bam-data` as SDK MCP server, dry-run orchestrator | In progress (cloud) |
 | C8 | Daily run command and schedule; first live end-to-end run | After C7 (owner's PC) |

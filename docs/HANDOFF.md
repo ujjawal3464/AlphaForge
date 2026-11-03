@@ -4,6 +4,72 @@ Newest entry first. Each entry: what changed, what was checked, what remains.
 
 ---
 
+## 3 Nov 2026 — C3–C6 verified and merged (bam-data tools, BAM Tracker, Verifier, usage log)
+
+Four cloud sessions ran in parallel from `docs/CLOUD_TASKS.md`. Each touched only its own three files. All four were merged into `main` without conflicts:
+- `c3-bam-data-tools` (`eae984a`)
+- `c4-bam-tracker` (`50e32bf`)
+- `c5-verifier` (`0399291`)
+- `c6-usage-log` (`0f57f7a`)
+
+The full handoffs are in `docs/handoffs/C3.md` to `C6.md`.
+
+### What changed in this merge (local session)
+
+- **`tests/unit/test_verifier.py::test_fixture_folders_are_real_snapshots`** failed on Windows only.
+  - The test expected the manifest's `outputs` in Linux order. `bam snapshot` lists them in `sorted(Path)` order, which ignores case on Windows.
+  - The test now compares the names without regard to order. The Verifier and `bam_data` look files up by name, so the code needed no change.
+
+### What was checked (owner's PC, Python 3.12.10)
+
+| Check | Result |
+|---|---|
+| Fast suite on the merged tree | 849 passed, 1 skipped, 1 xfail (known) after the fix above. The skip is a C3 symlink test, which needs extra rights on Windows. |
+| Agent tests: C1–C6 plus `tests/safety` | 644 passed |
+| **Real-data end to end:** two real snapshots (`snapshot_2026-10-15_check` and `snapshot_2026-10-30_check`) through `bam_data`, then BAM Tracker `record`, then `verify_run`, then `brief_numbers_supported`, using a scratch database | See the rows below |
+| `bam_data` tools on real snapshots | `list_snapshots` lists both, with no caveats. `get_bam_status()` picks 2026-10-30, and its hash check passes. `get_snapshot_value(.../breadth/value)` returns `0.29564489112227804` exactly. |
+| BAM Tracker findings | 48 findings recorded. No alerts, which is correct: state cash both days, the same 5 candidates, and the next review unknown. |
+| Verifier on those findings | `verify_run`: 48 verified, 0 rejected. A second run changed nothing. |
+| Brief check | Passes a correct sentence (`29.56% … [F1]`). Flags a wrong number (`31.00%`) and an uncited one (`45%`). |
+| Side effects | `git status` showed no change under `runs/` or `data/` |
+
+### Owner decisions still open (18; none blocks C7)
+
+Defaults stay as built unless the owner says otherwise.
+
+**C3:**
+- Should `get_findings` accept a `db_path`, or should the path be fixed?
+- Should the envelope's `as_of` be the run's start?
+- Should a manifest whose `as_of` differs from the snapshot's be refused?
+- Should `list_snapshots` hash-check every folder?
+
+**C4:**
+- `ALERT_SESSIONS = 2`: is 2 right?
+- How should the trading calendar be passed in for "review soon"?
+- Should holdings at the close get their own finding?
+- Should candidates' scores be findings, as well as their ranks?
+
+**C5:**
+- The banned-word list is duplicated. C7 makes it one shared list.
+- Should inflections such as "buying" and "exits" be caught?
+- Sign or magnitude: should "20.44 points below the gate" match the finding's value of `-20.44…`?
+- Which rule constants are exempt from citation?
+- Should `[F1, F2]` count as a citation?
+
+**C6:**
+- Should a usage row need an existing findings run?
+- Error-row strictness.
+- Timestamps in microseconds or seconds?
+- `usage.py` imports `findings._Txn`, a private helper; make it public?
+- Label the cost "cost reported by the SDK".
+
+### What remains
+
+- C7: Agent SDK wiring and a dry-run orchestrator (cloud).
+- C8: daily schedule and the first live run (owner's PC).
+
+---
+
 ## 3 Nov 2026 — B1, C1, C2 verified and merged; `main` test fix
 
 Three cloud branches were verified on the owner's PC and merged into `main`: `b1-snapshot` (`66327a9`), `c1-readonly-allowlist` (`bda6511`) and `c2-findings-store` (`d378e2e`). They merged without conflicts and each touched only the files its task listed. The full cloud handoffs for C1 and C2 are in `docs/handoffs/C1.md` and `docs/handoffs/C2.md`; B1's is the entry below.
