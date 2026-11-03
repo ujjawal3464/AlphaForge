@@ -6,7 +6,7 @@ Started 3 Nov 2026. Checks the ported engine (`src/bam/`) against the written ru
 |---|---|---|
 | A9a | Formulas: momentum, OLS alpha, Wilder RSI, SMAs, breadth tests and eligibility, top-10 ranking and ties, intersection, equity gate | Done |
 | A9b | Membership samples vs NSE index notices; 201-member snapshots; effective-date timing | Done |
-| A9c | Costs, cash dividends and split/bonus handling in the ledger | Pending |
+| A9c | Costs, cash dividends and split/bonus handling in the ledger; symbol identity | Done (input gaps found; owner decisions open) |
 
 ---
 
@@ -93,3 +93,72 @@ Four notices (`ind_prs19052025`, `ind_prs28112025`, `ind_prs20022026_1`, `ind_pr
 2. 201-member snapshots are correct (DVR share class).
 3. Open: 2021-09-30 cannot be checked from the archive. Low risk (the snapshots on either side match their notices), but worth confirming with OCR or NSE's historical constituent list. No engine or rule change is needed.
 4. The first snapshot (2016-01-01) is the starting list and has no notice to compare with.
+
+---
+
+## A9c — costs, dividends, splits/bonuses and symbol identity (done)
+
+### Method
+
+`src/bam/audit/a9_ledger.py` (about 75 s) checks the inputs and the ledger arithmetic with independent code, then estimates the effect of what it finds. The estimates run **in memory only**: `data/raw/`, the engine and the protected baseline are unchanged.
+
+1. **Entitlements vs the NSE source.** A separate parser re-reads every subject in `relevant_corporate_actions.csv` (6,447 rows): dividends, splits ("from Rs A to Rs B"), bonuses (a:b) and combinations. Its results are compared with `parsed_entitlements.csv` (5,466 rows).
+2. **Multipliers vs the market.** On each split/bonus ex-date, the raw overnight gap (previous close ÷ ex-date open) is compared with the multiplier. Every raw overnight move over 35% must have an entitlement row.
+3. **Ledger arithmetic, all 12 ledgers.** The audit rebuilds units from the ledger's own trades and the multipliers, without the engine. It then checks:
+   - cost = |notional| × rate on every trade, plus the daily cost and turnover totals
+   - cash continuity (previous cash + dividends − notional − cost)
+   - equity value = units × raw close, and NAV = cash + equity value
+   - every dividend receipt = units held × cash per share, on every held ex-date
+   - full investment and equal weight after each rebalance
+4. **Parking ETF costs.** The 2022–26 study is re-simulated for every single ETF and pair, both fills and all three cost levels. It checks that fee = notional × rate and that each buy leg plus its fee uses exactly its share of the parked capital.
+5. **Symbol identity.** At every switch of NSE symbol inside one research symbol, the audit checks the ISIN, consecutive sessions and price continuity. ISIN changes inside a symbol are also checked against splits.
+
+Fast tests: `tests/unit/test_audit_ledger.py` (parser cases, including the misspelt subjects found here, and the market check).
+
+### Results (run `audit_a9_ledger_4`)
+
+| Check | Result |
+|---|---|
+| Stock costs, 12 ledgers | **Exact**: 0.175% per side (net) and 0 (gross) on actual turnover; daily totals, cash continuity and NAV identity hold to rounding |
+| Dividends credited by the ledger | **All exact**: 40 receipts (2016 open net ₹2.41 L), each = units × cash per share on the ex-date; none missing for a held stock with an entitlement row |
+| Splits/bonuses on held units | **Exact**: equity value = rebuilt units × raw close every day (relative error < 1e-9) |
+| After each equity rebalance | Cash 0 and equal weights (spread 0) |
+| Parking ETF costs (90 runs, 3,390 trades) | **Exact**: max fee error ₹1e-9; buy legs use exactly their equal share |
+| Split/bonus multipliers vs market (210 ex-dates) | **All consistent**; median gap error 1.2%. The 3 same-day split+bonus pairs (BAJAJFINSV 2022, 360ONE 2023, BAJFINANCE 2025) are combined correctly |
+| Symbol aliases (47 switches) | **All continuous**: same ISIN on both sides, price within 3.5%, consecutive sessions (AVANTI → AVANTIFEED 2015 has a 50-session trading gap, same ISIN and price). TATAMOTORS → TMPV keeps its ISIN; the 14 Oct 2025 demerger is a separate event (below) |
+
+### Findings needing the owner
+
+**1. Missing entitlements (input error).** The legacy parser skipped 21 actions whose NSE subjects are abbreviated or misspelt ("Fv Splt Frm", "Int Div", "Divided", "Dividned", "Ividend", "Rs 62..50").
+
+- **3 face-value splits are missing:**
+  - SOLARINDS, 13 Jul 2016 (×5)
+  - KARURVYSYA, 17 Nov 2016 (×5)
+  - JSWSTEEL, 4 Jan 2017 (×10)
+
+  Each shows as an unexplained 80–90% overnight drop in raw prices, and NSE issued a new ISIN the next day, which confirms the split. The signals therefore treat these as real crashes, for up to 378 sessions.
+- **18 cash dividends are missing** (2014–2020; NESTLEIND ₹135, ABBOTINDIA ₹35, GLAXO ₹62.50, WELSPUNIND ₹6 and others).
+- **No held position was affected.** The ledger never held any of these stocks on those ex-dates, so no ledger number is wrong.
+- **Effect on results, with the corrections applied in memory:**
+  - One review changes: 2017-02-15 drops HINDALCO (5 stocks instead of 6).
+  - The 2016 and 2017 net CAGRs rise by about 0.05 points (30.68% → 30.73%, 31.42% → 31.47%).
+  - The close-fill versions fall by 0.01–0.02 points.
+  - Max drawdowns are unchanged.
+  - **The protected 2022–26 numbers are unchanged** (28.82%), as are all reviews after 2017-02-15.
+- **Decision for the owner:** correct `parsed_entitlements.csv` into a new data version and re-baseline the 2016/2017 figures, or keep it as a disclosed limitation.
+
+**2. Demergers and rights issues are not adjusted in the signal prices (rule gap).** The rule adjusts signal prices for splits and bonuses only. 101 entitlement rows are flagged for review: demergers, schemes of arrangement and rights issues. The ledger stops if one hits a held stock, and that never happens.
+
+- **The signals still see the price drop as a loss.** For example, TATAMOTORS (TMPV) fell 39% overnight on its 14 Oct 2025 demerger, and VEDL, SIEMENS, RAYMOND and others show 40–70% drops.
+- **Sensitivity, not data.** Each demerger was adjusted using its raw ex-date gap as a stand-in factor (34 demergers). This stand-in includes that day's market move.
+  - 6 reviews change (2017-02, 2021-02/03, 2026-05/06). The demerged stocks (TATACHEM, VEDL) get selected more often.
+  - Net CAGRs fall by about 0.5–0.9 points: 2016 30.68% → 29.99%, 2022–26 28.82% → 28.29%.
+- **Decision for the owner:** whether to add a demerger adjustment rule. The proper factor needs the scheme terms and the new entity's listed value. That is a rule change and needs a re-test.
+
+**3. Minor.** The NSE source lists the IDFC demerger (29 Sep 2015) 14 times; it is one event. Rights issues are not adjusted either, but their ex-date drops are smaller (5–40%). Buybacks are voluntary and correctly ignored.
+
+### Conclusion of A9
+
+- **The formulas (A9a), the membership (A9b) and the ledger arithmetic (A9c) are all correct.**
+- The open items are input-data issues: missing entitlements, the unadjusted demergers and one unverifiable membership date.
+- All are within ±0.9 CAGR points, and none changes the protected 2022–26 numbers, except the demerger sensitivity (−0.5 points), which would need a rule change.

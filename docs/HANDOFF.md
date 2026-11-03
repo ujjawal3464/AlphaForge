@@ -4,6 +4,37 @@ Newest entry first. Each entry: what changed, what was checked, what remains.
 
 ---
 
+## 3 Nov 2026 — A9c audit: costs, dividends, splits/bonuses, symbol identity (A9 complete)
+
+### What changed
+
+- `src/bam/audit/a9_ledger.py`: independent checks of the entitlements against the NSE subjects and the market, the arithmetic of all 12 ledgers, the parking ETF costs and the 47 symbol aliases, plus in-memory effect estimates. Writes `runs/<run_id>/a9_ledger.json`. About 75 s.
+- `tests/unit/test_audit_ledger.py` (15 fast tests).
+- `docs/AUDIT_A9.md`: A9c section and A9 conclusion.
+
+### What was checked
+
+- Run `audit_a9_ledger_4`:
+  - Stock costs, cash continuity, NAV, valuations, the 40 dividend receipts and the split/bonus units are exact in all 12 ledgers.
+  - Parking fees are exact (90 runs, 3,390 trades).
+  - All 210 split/bonus multipliers agree with the market.
+  - All 47 aliases keep the same ISIN, prices and sessions.
+- **Input gaps found:**
+  - 3 splits and 18 dividends are missing from `parsed_entitlements.csv` (misspelt NSE subjects). None was on a held stock.
+  - Correcting them changes 1 review (2017-02-15) and the 2016/2017 net CAGR by about +0.05 points.
+  - The protected 2022–26 numbers are unchanged; the effect-estimate baseline reproduces 28.82%.
+- **Rule gap found:** demergers and rights issues are not adjusted in the signal prices. A sensitivity using the ex-date gap as the factor changes 6 reviews and lowers net CAGR by 0.5–0.9 points (2022–26: 28.82% → 28.29%). This is a sensitivity, not data.
+- Unit suite: 75 passed. No engine code, rule, data file or protected number changed.
+
+### What remains (owner decisions)
+
+1. Correct the 21 missing entitlements in a new data version and re-baseline the 2016/2017 figures (protected 2022–26 numbers unaffected), or keep them as a disclosed limitation.
+2. Whether to add a demerger adjustment to the signal rule (needs scheme terms and a re-test; rule change).
+3. 2021-09-30 membership change (A9b): needs OCR or NSE's constituent list.
+4. Close-fill parking guard gap (A10): fix or keep.
+
+---
+
 ## 3 Nov 2026 — A10 look-ahead test: verified on the owner's PC and merged
 
 Written in a cloud session on branch `a10-lookahead` (`ed15c61`). Checked here with `data/raw/legacy/` and merged into `main` (`674e82a`). The full report is `docs/A10_LOOKAHEAD.md`, which was `docs/handoff_A10.md` on the branch.
