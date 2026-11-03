@@ -37,3 +37,20 @@ def ported_ledgers(ported_signals):
     actions = store.load_entitlements()
     return {ledger_suffix(fill, start): run_gross_and_net(prices, ported_signals.signals, actions, fill, start)
             for start, fill in LEDGER_CONFIGS}
+
+
+@pytest.fixture(scope="session")
+def ported_parking(ported_ledgers):
+    """{golden folder name: (frames, validation)} from the ported parking studies on the ported ledgers."""
+    from bam.analytics.parking_studies import study_2022, study_early
+    from bam.data import store
+
+    def net(suffix):
+        return ported_ledgers[suffix][0]["net"].daily.set_index("date")
+
+    etf = store.load_etf_prices()
+    return {
+        "bam_2022_2026_parking": study_2022(net("_2022"), net("_close_2022"), etf),
+        "bam_2016_2020_parking": study_early({2016: (net(""), net("_close")), 2017: (net("_2017"), net("_close_2017"))},
+                                             etf, store.load_etf_observations()),
+    }

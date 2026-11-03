@@ -4,6 +4,29 @@ Newest entry first. Each entry: what changed, what was checked, what remains.
 
 ---
 
+## 3 Nov 2026 — A8c port: parking
+
+### What changed
+
+- `src/bam/engine/parking.py`: port of the legacy `simulate`. `prepare_prices` (ETF bars on the ledger's dates; closes carried forward up to 5 sessions **for marks only**), `ParkingInputs`, `simulate(inputs, names, start, fill, cost)` → daily NAV, intervals, trades, prelisting fallbacks. Takes its inputs as arguments (the legacy version read script globals, and the early-period script pulled it in by parsing the other script's source).
+- `src/bam/analytics/parking_studies.py`: `study_2022` (3 cohorts × open/close × cost levels × cash, 5 single ETFs, 10 pairs) and `study_early` (2016 and 2017 starts to 2020; cash, gold, long gilt, pair; raw-price capacity check; gold buy-and-hold; monthly/quarterly/yearly returns), plus `write_study` (refuses to overwrite). The legacy built-in checks are kept and raise if broken: cash parking reproduces the ledger exactly, higher ETF cost never improves wealth, period returns chain to the total.
+- `src/bam/data/store.py`: `load_etf_prices`, `load_etf_observations`.
+- `tests/conftest.py`: `ported_parking` fixture, which runs the studies on the ported 2016/2017/2022 net ledgers (open and close).
+
+### What was checked
+
+- **13/13 parking outputs identical to the legacy run**: all 6 files of `bam_2022_2026_parking` and all 7 of `bam_2016_2020_parking` (CSVs byte-identical; `validation.json` as text, line endings normalised).
+- The same 13 outputs vs `tests/golden/` directly: numerically equal.
+- So the full chain (signals → ledgers → parking) now runs on ported code and reproduces the golden results.
+- 6 new unit tests on a 5-day synthetic path: cash choice reproduces the ledger; buy at the open with cost, mark at the close, sell at the open, then BAM's return; 50/50 with a not-yet-listed leg kept as cash; missing entry volume makes a choice unavailable; a stale close is used for marking but a missing open is never filled; an interval still open at the end.
+- Full suite: **124 passed** (156 s).
+
+### What remains
+
+- A8d: metrics and summaries (protected numbers computed from ported results, not via the legacy runner), and a `bam run` CLI writing a run folder with manifest.
+
+---
+
 ## 3 Nov 2026 — A8b port: ledger
 
 ### What changed

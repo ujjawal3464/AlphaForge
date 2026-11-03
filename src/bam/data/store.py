@@ -36,6 +36,16 @@ def load_membership(raw_dir: Path = LEGACY_RAW) -> pd.DataFrame:
     return pd.read_csv(raw_dir / "membership_draft.csv", parse_dates=["effective_date"])
 
 
+def load_etf_prices(raw_dir: Path = LEGACY_RAW) -> pd.DataFrame:
+    """Reconciled ETF daily bars (symbol, date, open, close, volume, ...) used for parking fills and marks."""
+    return pd.read_csv(raw_dir / "reconciled_etf_prices.csv", parse_dates=["date"])
+
+
+def load_etf_observations(raw_dir: Path = LEGACY_RAW) -> pd.DataFrame:
+    """Raw (unadjusted) NSE ETF bars indexed by (symbol, date); used for trade-capacity checks."""
+    return pd.read_csv(raw_dir / "etf_nse_observations.csv", parse_dates=["date"]).set_index(["symbol", "date"])
+
+
 def load_index_close(days: pd.DatetimeIndex, name: str = "NIFTY50", raw_dir: Path = LEGACY_RAW) -> pd.Series:
     """Index closes from the saved Kite JSON chunks ``prices/<name>_<start>.json``, aligned to ``days``.
 
