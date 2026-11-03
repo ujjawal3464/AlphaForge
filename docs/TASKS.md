@@ -38,4 +38,4 @@ Phases moved from CLAUDE.md §9. Work one small task at a time; each ends with a
   - A9a signal formulas vs independent reference code — done 3 Nov 2026 (0 mismatches in 259 reviews)
   - A9b membership samples vs NSE notices; 201-member snapshots; effective-date timing — done 3 Nov 2026 (36 of 38 changes match their notices on the exact date; 0 mismatches; 2021-09-30 not verifiable, image-only PDF)
   - A9c costs, dividends, splits/bonuses in the ledger
-- A10 Look-ahead test.
+- A10 Look-ahead test — done 3 Nov 2026 (written in a cloud session on branch `a10-lookahead`; verified on the owner's PC: real-data look-ahead tests 125 passed, 1 strict xfail (close-fill parking guard gap); full suite 304 passed; merged into `main`). Report: `docs/A10_LOOKAHEAD.md`

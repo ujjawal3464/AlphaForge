@@ -85,7 +85,7 @@ def test_missing_entry_open_is_not_filled(world):
     "prepare_prices has carried closes forward up to 5 sessions for marking. A session with volume but no "
     "close is therefore filled at an earlier close instead of being reported unavailable (hard rule 3). "
     "Open fills, the frozen rule, are not affected. The real-data test checks no such fill happens in the "
-    "saved data. Not fixed: rules frozen; see docs/handoff_A10.md."))
+    "saved data. Not fixed: rules frozen; see docs/A10_LOOKAHEAD.md."))
 def test_close_fill_with_no_close_that_day_is_not_filled(world):
     sig, bases, etf = world
     _, _, t, _ = _run(bases, etf, ("GOLD",), "close")

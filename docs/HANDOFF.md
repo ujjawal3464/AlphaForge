@@ -4,6 +4,31 @@ Newest entry first. Each entry: what changed, what was checked, what remains.
 
 ---
 
+## 3 Nov 2026 — A10 look-ahead test: verified on the owner's PC and merged
+
+Written in a cloud session on branch `a10-lookahead` (`ed15c61`). Checked here with `data/raw/legacy/` and merged into `main` (`674e82a`). The full report is `docs/A10_LOOKAHEAD.md`, which was `docs/handoff_A10.md` on the branch.
+
+### What changed
+
+- New: `src/bam/analytics/lookahead.py` (test helpers) and `tests/lookahead/` (signals, corporate actions, ledger, parking; synthetic and real-data versions). No existing module, rule or protected number changed.
+- On merge: `docs/handoff_A10.md` renamed to `docs/A10_LOOKAHEAD.md` and a real-data section added; three test comments now point to the new name.
+
+### What was checked
+
+- Diff review before running: only the allowed new files. No writes outside `runs/`, no network calls, no deletions.
+- `pytest tests/lookahead -s` on the branch: **125 passed, 1 strict xfail, 8 skipped by design**. No look-ahead on the real data at 12 review dates, in 12 ledgers or in any parking trade. No parking stale marks. The close-fill guard gap never occurs in the saved data.
+- Whole suite on merged `main`: **304 passed, 1 xfailed, 8 skipped**.
+- Membership timing: reviews on an effective date use the new list. This is correct given A9b ("effective from X (close of X−1)").
+
+### What remains
+
+- Owner decision (non-blocking): close the close-fill parking guard gap in `engine/parking.py`. Affects only close-fill sensitivity rows, never the frozen open-fill results.
+- A9 should still confirm that each identity alias is one continuous security (e.g. TATAMOTORS→TMPV after the 2025 demerger). Belongs in A9c.
+- A9c costs, dividends, splits/bonuses.
+- Branch `a10-lookahead` can be deleted; `main` is not pushed.
+
+---
+
 ## 3 Nov 2026 — A9b audit: Nifty 200 membership vs NSE notices
 
 ### What changed

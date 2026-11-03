@@ -107,7 +107,7 @@ def test_compare_flags_each_field():
         assert len(la.compare_signal_rows(row, other)) == 1, f
 
 
-# --- trading calendar (a timing assumption, documented in docs/handoff_A10.md) -------------------------
+# --- trading calendar (a timing assumption, documented in docs/A10_LOOKAHEAD.md) -------------------------
 
 def test_review_dates_need_only_the_next_session(inp):
     """Each review date is still a review date when the calendar ends at its next session."""

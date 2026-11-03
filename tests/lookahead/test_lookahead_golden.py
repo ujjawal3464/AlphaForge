@@ -7,7 +7,7 @@ valuation is checked against that session's own prices, and future scrambles mus
 ledger and parking rows unchanged.
 
 Run on the owner's PC:  .venv\\Scripts\\python -m pytest -p no:cacheprovider tests/lookahead -m golden -s
-(-s prints the membership-timing and stale-mark tables used in docs/handoff_A10.md.)
+(-s prints the membership-timing and stale-mark tables used in docs/A10_LOOKAHEAD.md.)
 """
 import numpy as np
 import pandas as pd

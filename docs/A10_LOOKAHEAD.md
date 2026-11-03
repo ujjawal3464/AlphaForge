@@ -1,6 +1,21 @@
-# A10 look-ahead test — handoff (to be merged into `docs/HANDOFF.md`)
+# A10 look-ahead test
 
-3 Nov 2026, branch `a10-lookahead` (from `main` at `f9c8a97`). Done in a cloud session **without `data/raw/legacy/`**: the real-data (golden) tests were written but **not run**. No rule, protected number or existing module changed.
+3 Nov 2026, branch `a10-lookahead` (from `main` at `f9c8a97`). Written in a cloud session **without `data/raw/legacy/`**. The real-data (golden) tests were then run on the owner's PC (next section), and the branch was merged into `main`. No rule, protected number or existing module changed.
+
+## Real-data verification on the owner's PC (3 Nov 2026)
+
+Windows, Python 3.12.10, pandas 3.1.0, numpy 2.5.4, `data/raw/legacy/` present. Logs: `runs/a10_check/`.
+
+| Command | Result |
+|---|---|
+| `pytest -p no:cacheprovider tests/lookahead -s` (branch at `ed15c61`) | **125 passed, 1 xfailed** (the recorded guard gap), 8 skipped by design (6: only 12 review dates picked; 2: cut date before the ledger starts). 2 min 52 s |
+| Whole suite on `main` after the merge (`674e82a`, includes A9a/A9b) | **304 passed, 1 xfailed**, 8 skipped (same). 4 min 42 s |
+
+- **No look-ahead on the real data.** At all 12 review dates the truncated, planted-future and no-later-entitlements runs equal the full run exactly; all 12 ledgers and every parking trade pass the timing, price and valuation checks; future scrambles change no earlier row.
+- Review dates used: 2016-01-15, 2016-03-31, 2017-01-13, 2018-01-31, 2019-01-15, 2020-02-14, 2021-10-29, 2022-01-31, 2022-03-31, 2024-10-15, 2026-09-15, 2026-10-15. Later split/bonus rows removed per date: 178 at the start, falling to 0 in 2026.
+- **Close-fill guard gap does not occur in the saved data**: the real-data parking trade test passes, so no close fill used a carried-forward close. The gap matters only for future data.
+- **Parking stale marks (2022–26 study): none.** No held ETF was ever marked on a carried-forward close.
+- **Membership timing:** 39 snapshots; on 25 a review falls on the effective date itself and uses the new list. A9b settles this: NSE notices say "effective from X (close of X−1)", so the new list is in force for the whole session X, and a review signalled at X's close correctly uses it. Not one session early. Each effective date also matches its notice (A9b, `docs/AUDIT_A9.md`).
 
 ## Result in one paragraph
 
@@ -19,7 +34,7 @@ Only new files:
 | `tests/lookahead/test_lookahead_ledger.py` | Open and close fill: trades only on execution dates of earlier reviews at that session's own price with volume; valuations = units × that day's close; scrambled future prices, signals and actions leave earlier daily/trade/dividend rows identical (4 cut dates); negative controls (next-day close valuation, next-day open fill are flagged); missing price or zero volume stops the ledger instead of carrying a price forward |
 | `tests/lookahead/test_lookahead_parking.py` | Cash, single, late-listed and pair choices × open/close: trades only on switch sessions that are execution dates of earlier reviews, at that session's price; future scramble leaves earlier rows unchanged; negative control; missing entry open not filled; ETF history rescaling leaves NAV unchanged; **strict xfail** for the close-fill gap; stale-mark report |
 | `tests/lookahead/test_lookahead_golden.py` | Real-data versions, all `@pytest.mark.golden` (details below) |
-| `docs/handoff_A10.md` | This note |
+| `docs/A10_LOOKAHEAD.md` | This report (was `docs/handoff_A10.md`) |
 
 ## What was checked (here: Linux, Python 3.12.3, pandas 3.1.0, numpy 2.5.4, no `data/raw/legacy/`)
 
