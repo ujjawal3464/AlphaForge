@@ -92,7 +92,8 @@ def test_fixture_folders_are_real_snapshots(root):
     assert (a["as_of"], a["is_review_date"]) == (REVIEW, True)
     assert (b["as_of"], b["is_review_date"]) == (NON_REVIEW, False)
     m = json.loads((root / "runs" / "snapA" / "manifest.json").read_text(encoding="utf-8"))
-    assert [o["path"] for o in m["outputs"]] == ["SNAPSHOT.md", "snapshot.json"]
+    # Order is the OS's path sort (case-insensitive on Windows), so compare as a set.
+    assert sorted(o["path"] for o in m["outputs"]) == ["SNAPSHOT.md", "snapshot.json"]
 
 
 # --- verify_run: pass ----------------------------------------------------------------------------------
