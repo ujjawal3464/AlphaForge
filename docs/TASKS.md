@@ -61,5 +61,5 @@ Cloud tasks: briefs and status in `docs/CLOUD_TASKS.md`. Live-data and schedulin
 | C4 | BAM Tracker: snapshot → findings (deterministic) | Done 3 Nov 2026 (cloud; merged after a real-data end-to-end check) |
 | C5 | Verifier: deterministic checks of findings against their sources | Done 3 Nov 2026 (cloud; merged after a real-data end-to-end check) |
 | C6 | Agent usage and token log (SQLite) | Done 3 Nov 2026 (cloud; merged after a real-data end-to-end check) |
-| C7 | Agent SDK wiring: roster, models, tool allowlists, `bam-data` as SDK MCP server, dry-run orchestrator | Done 3 Nov 2026 (cloud; real-data dry run passed; merged; SDK not yet installed on the owner's PC, so 4 live-client safety tests skip) |
+| C7 | Agent SDK wiring: roster, models, tool allowlists, `bam-data` as SDK MCP server, dry-run orchestrator | Done 3 Nov 2026 (cloud; real-data dry run passed; merged; SDK installed; all live-client safety tests pass; no live run yet) |
 | C8 | Daily run command and schedule; first live end-to-end run | After C7 (owner's PC) |

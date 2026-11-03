@@ -35,9 +35,13 @@ Cloud branch `c7-agent-sdk` (`4922637`) merged into `main` without conflicts. Fu
 | Skips | 4 SDK-dependent tests (one in `test_orchestrator.py`, three in `tests/safety/test_agent_tools.py`), because `claude-agent-sdk` is **not installed** in `.venv` yet. The fifth is C3's Windows symlink test. |
 | Dry run on real data: `run_daily("snapshot_2026-10-30_check", dry_run=True)`, scratch database | `completed`. 24 findings: 24 verified, 0 pending, 0 rejected. Brief passed on attempt 1. Previous snapshot `snapshot_2026-10-15_check`, trading calendar 3,175 sessions (hash recorded). Brief numbers match the snapshot (breadth 29.90%, cash, 199 eligible). Output folder `runs/agents_2026-10-30_20261103T205239Z`. |
 
+### SDK installed (owner approved, 3 Nov 2026)
+
+- `pip install claude-agent-sdk==0.2.172` into `.venv`. It pulled in these direct dependencies: anyio==4.16.0, jsonschema==4.26.0, mcp==2.3.0, sniffio==1.3.1. They are not pinned in `requirements.txt`; only the SDK is.
+- The 4 previously skipped tests now pass: C7 tests 66 passed. The fast suite: 916 passed, 1 skipped (Windows symlink), 1 xfail (known).
+
 ### Not yet done (needs the owner's go-ahead)
 
-- Install the pinned SDK (`pip install -r requirements.txt`) and rerun the 4 skipped live-client safety tests.
 - One live run (`bam agents run --snapshot-run-id snapshot_2026-10-30_check`). It uses the owner's API credits: one or two Opus calls.
 
 ### Owner decisions open (C7)
