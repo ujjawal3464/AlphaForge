@@ -23,7 +23,8 @@ Three cloud branches were verified on the owner's PC and merged into `main`: `b1
 | `bam snapshot --as-of 2026-10-15` | Matches the review log exactly (breadth 0.29564489112227804, 199 eligible) |
 | `bam snapshot --as-of 2026-10-30` | Breadth 29.90%, gate and state cash, next review null (end of the calendar) with a caveat |
 | C1 + C2 + fixed test, on the merged tree | `tests/safety` 317 passed and `tests/unit/test_findings.py` 95 passed, plus the fixed test passed (413 in all) |
-| Full suite on the merged tree, excluding the 46-minute snapshot golden file (already run above on the identical B1 code) | see the next row |
+| Full suite on the merged tree (in a worktree), excluding the 46-minute snapshot golden file (already run above on the identical B1 code) | 757 passed, 8 skipped (look-ahead date picks, as before), 1 strict xfail (known close-fill guard gap). 5 errors in `test_port_metrics.py` came from the worktree setup: `data/` was a junction to `D:\AlphaForge\data`, which `bam run` correctly refuses as outside the repo |
+| `tests/golden/test_port_metrics.py` plus the fixed test, rerun in `D:\AlphaForge` on `main` | 15 passed |
 
 ### Owner decisions still open (from the cloud handoffs)
 
