@@ -18,10 +18,11 @@ def repro():
 
 @pytest.fixture(scope="session")
 def ported_signals():
-    """Review log and rankings from the ported src/bam/signals code."""
+    """Review log and rankings from the ported src/bam/signals code, on the legacy (v1) inputs the golden
+    outputs were made from."""
     _need_data()
     from bam.signals.select import build_signals_from_store
-    return build_signals_from_store()
+    return build_signals_from_store(data_version="v1")
 
 
 LEDGER_CONFIGS = [(None, "open"), (None, "close"), ("2017-01-01", "open"), ("2017-01-01", "close"),
@@ -34,7 +35,7 @@ def ported_ledgers(ported_signals):
     from bam.data import store
     from bam.engine.ledger import PriceTables, ledger_suffix, run_gross_and_net
     prices = PriceTables.from_raw(store.load_raw_prices())
-    actions = store.load_entitlements()
+    actions = store.load_entitlements(version="v1")
     return {ledger_suffix(fill, start): run_gross_and_net(prices, ported_signals.signals, actions, fill, start)
             for start, fill in LEDGER_CONFIGS}
 

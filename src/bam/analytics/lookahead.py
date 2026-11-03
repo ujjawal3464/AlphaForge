@@ -49,9 +49,9 @@ class SignalInputs:
     membership: pd.DataFrame   # (effective_date, symbol)
 
 
-def load_signal_inputs(raw_dir: Path = store.LEGACY_RAW) -> SignalInputs:
+def load_signal_inputs(raw_dir: Path = store.LEGACY_RAW, data_version: str = store.DATA_VERSION) -> SignalInputs:
     days = store.load_trading_days(raw_dir)
-    return SignalInputs(store.load_raw_prices(raw_dir), store.load_entitlements(raw_dir), days,
+    return SignalInputs(store.load_raw_prices(raw_dir), store.load_entitlements(raw_dir, data_version), days,
                         store.load_index_close(days, "NIFTY50", raw_dir), store.load_membership(raw_dir))
 
 

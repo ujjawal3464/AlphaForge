@@ -1,6 +1,6 @@
 """AlphaForge command line.
 
-    bam run [--run-id NAME]
+    bam run [--run-id NAME] [--data-version v2|v1]
 
 Runs the ported BAM pipeline (signals -> six ledgers -> both parking studies -> metrics) on the
 hash-checked inputs in ``data/raw/legacy/`` and writes a new ``runs/<run_id>/`` folder:
@@ -14,6 +14,10 @@ hash-checked inputs in ``data/raw/legacy/`` and writes a new ``runs/<run_id>/`` 
 
 Refuses to run if the run folder already exists or if any input's SHA-256 differs from
 docs/DATA_MANIFEST.md. Nothing in data/raw/, legacy_ref/ or tests/golden/ is written.
+
+Data versions: v2 (default) applies the reviewed entitlement corrections in
+src/bam/data/corrections/entitlements_v2.csv and checks the v2 baseline; v1 uses the legacy inputs unchanged and
+checks the legacy baseline.
 
 Without an installed ``bam`` entry point, run it as:
     .venv/Scripts/python src/bam/cli.py run            (Windows)
@@ -38,6 +42,7 @@ import pandas as pd
 
 from bam import legacy_repro as lr
 from bam.analytics import metrics
+from bam.data import store
 
 DISCLAIMER = "Research only, not investment advice. Past results don't predict future returns."
 
@@ -49,6 +54,13 @@ INDEX_GLOB = "prices/NIFTY50_*.json"  # read by store.load_index_close
 LEDGER_CONFIGS = [(None, "open"), (None, "close"), ("2017-01-01", "open"), ("2017-01-01", "close"),
                   ("2022-01-01", "open"), ("2022-01-01", "close")]  # same six runs as legacy_repro.STEPS
 HEADLINE_SUFFIX = "_2022"  # 2022-26 BAM + cash, open fill: the protected baseline window
+# Protected early-period numbers per data version (docs/STRATEGY_RULES.md section 3). v2 adds the A9c entitlement
+# corrections; only these four numbers differ from v1 (owner-approved re-baseline, docs/HANDOFF.md A9c fix entry).
+PROTECTED_EARLY_BY_VERSION = {
+    "v1": lr.PROTECTED_EARLY,
+    "v2": [("2016-2020", "CASH_0", 18.11), ("2016-2020", "GOLDBEES", 25.00),
+           ("2017-2020", "CASH_0", 16.88), ("2017-2020", "GOLDBEES", 25.53)],
+}
 HEADLINE_COHORT = "2022_full_with_disclosed_fallback"
 HEADLINE_COST = 0.0005  # ETF cost per side of the frozen rules
 KNOWN_LIMITATIONS = [
@@ -104,16 +116,17 @@ def new_run_dir(run_id: str, runs_dir: Path) -> Path:
 
 # --- pipeline -----------------------------------------------------------------------------------------
 
-def compute(raw_dir: Path = lr.RAW) -> dict:
-    """Signals -> six ledgers -> both parking studies, all on ported code (deterministic)."""
+def compute(raw_dir: Path = lr.RAW, data_version: str = "v2") -> dict:
+    """Signals -> six ledgers -> both parking studies, all on ported code (deterministic).
+
+    ``data_version``: 'v1' legacy inputs (reproduces the legacy baseline) or 'v2' with the A9c corrections."""
     from bam.analytics.parking_studies import study_2022, study_early
-    from bam.data import store
     from bam.engine.ledger import PriceTables, ledger_suffix, run_gross_and_net
     from bam.signals.select import build_signals_from_store
 
-    sig = build_signals_from_store(raw_dir)
+    sig = build_signals_from_store(raw_dir, data_version)
     prices = PriceTables.from_raw(store.load_raw_prices(raw_dir))
-    actions = store.load_entitlements(raw_dir)
+    actions = store.load_entitlements(raw_dir, data_version)
     ledgers = {ledger_suffix(fill, start): run_gross_and_net(prices, sig.signals, actions, fill, start)
                for start, fill in LEDGER_CONFIGS}
 
@@ -126,7 +139,7 @@ def compute(raw_dir: Path = lr.RAW) -> dict:
         "bam_2016_2020_parking": study_early({2016: (net(""), net("_close")), 2017: (net("_2017"), net("_close_2017"))},
                                              etf, store.load_etf_observations(raw_dir)),
     }
-    return {"signals": sig, "ledgers": ledgers, "parking": parking}
+    return {"signals": sig, "ledgers": ledgers, "parking": parking, "data_version": data_version}
 
 
 # --- metrics and checks -------------------------------------------------------------------------------
@@ -152,7 +165,8 @@ def early_parking(daily_early: pd.DataFrame) -> dict[tuple[str, str], pd.DataFra
 
 
 def protected_checks_from(daily_2022: pd.DataFrame, daily_early: pd.DataFrame, net: pd.DataFrame,
-                          gross: pd.DataFrame | None, signals: pd.DataFrame) -> list[dict]:
+                          gross: pd.DataFrame | None, signals: pd.DataFrame,
+                          protected_early: list = lr.PROTECTED_EARLY) -> list[dict]:
     """Every protected number of docs/STRATEGY_RULES.md section 3, recomputed through ``metrics`` and compared
     at the published precision. Inputs: the two parking studies' daily NAV frames, the 2022-start net and gross
     ledger daily frames and the review log. ``gross=None`` omits the gross-CAGR check (30 checks, not 31)."""
@@ -169,7 +183,7 @@ def protected_checks_from(daily_2022: pd.DataFrame, daily_early: pd.DataFrame, n
         res.append(lr.check(g, f"{choice} ending value", round(got, 2), end, abs(got - end) < unit / 2))
 
     early = early_parking(daily_early)
-    for period, choice, cagr in lr.PROTECTED_EARLY:
+    for period, choice, cagr in protected_early:
         got = round(metrics.nav_summary(early[(period, choice)])["cagr"] * 100, 2)
         res.append(lr.check("early_period", f"{period} {choice} CAGR %", got, cagr, got == cagr))
 
@@ -196,7 +210,8 @@ def protected_checks(results: dict) -> list[dict]:
     led = results["ledgers"][HEADLINE_SUFFIX][0]
     return protected_checks_from(results["parking"]["bam_2022_2026_parking"][0]["daily_NAV.csv"],
                                  results["parking"]["bam_2016_2020_parking"][0]["daily_NAV.csv"],
-                                 led["net"].daily, led["gross"].daily, results["signals"].signals)
+                                 led["net"].daily, led["gross"].daily, results["signals"].signals,
+                                 PROTECTED_EARLY_BY_VERSION[results.get("data_version", "v1")])
 
 
 def warnings_for(results: dict) -> list[dict]:
@@ -260,7 +275,7 @@ def build_result(run_id: str, results: dict) -> dict:
 
     checks = protected_checks(results)
     return {
-        "run_id": run_id, "kind": "bam backtest (ported engine)",
+        "run_id": run_id, "kind": "bam backtest (ported engine)", "data_version": results.get("data_version", "v1"),
         "baseline_window": {"start": _d(net.date.iloc[0]), "end": _d(net.date.iloc[-1]),
                             "capital": metrics.INITIAL_CAPITAL, "fill": "open", "costs": "net of costs, pre-tax"},
         "summary": {
@@ -298,6 +313,8 @@ def build_report(result: dict, manifest: dict) -> str:
               "Annual net: " + ", ".join(f"{y} {r * 100:.2f}%" for y, r in s["annual_returns"].items()) + ".", ""]
     b = result["baseline_check"]
     n_pass = sum(c["result"] == "PASS" for c in b["checks"])
+    lines += [f"Data version {result.get('data_version', 'v1')} (v2 = legacy inputs + A9c entitlement corrections).",
+              ""]
     lines += [f"## Baseline check (docs/STRATEGY_RULES.md section 3): {'PASS' if b['passed'] else 'FAIL'} "
               f"({n_pass}/{len(b['checks'])})", ""]
     lines += [f"- FAIL {c['check']}: {c['regenerated']} vs protected {c['protected']}" for c in b["checks"]
@@ -340,12 +357,13 @@ def write_outputs(run: Path, results: dict) -> None:
         write_study(run / "parking" / folder, frames, validation)
 
 
-def run(run_id: str, root: Path = lr.ROOT, raw_dir: Path = lr.RAW, argv: list[str] | None = None) -> Path:
+def run(run_id: str, root: Path = lr.ROOT, raw_dir: Path = lr.RAW, argv: list[str] | None = None,
+        data_version: str = "v2") -> Path:
     started = datetime.now().isoformat(timespec="seconds")
     run_dir = new_run_dir(run_id, root / "runs")
     inputs = verify_inputs(input_paths(raw_dir), lr.manifest_hashes(), root)  # before any computation
     print(f"{len(inputs)} inputs match docs/DATA_MANIFEST.md; computing...", flush=True)
-    results = compute(raw_dir)
+    results = compute(raw_dir, data_version)
     inputs_after = verify_inputs(input_paths(raw_dir), lr.manifest_hashes(), root)
     if inputs_after != inputs:
         raise InputHashError("inputs changed during the run; nothing written")
@@ -360,7 +378,10 @@ def run(run_id: str, root: Path = lr.ROOT, raw_dir: Path = lr.RAW, argv: list[st
         "started": started, "finished": datetime.now().isoformat(timespec="seconds"),
         "git": lr.git_state(), "python": sys.version.split()[0], "platform": platform.platform(),
         "packages": {"pandas": pd.__version__, "numpy": np.__version__},
-        "inputs": inputs, "inputs_checked_against": "docs/DATA_MANIFEST.md", "outputs": outputs,
+        "inputs": inputs, "inputs_checked_against": "docs/DATA_MANIFEST.md", "data_version": data_version,
+        "corrections": ([{"path": store.ENTITLEMENT_CORRECTIONS.relative_to(root).as_posix(),
+                          "sha256": lr.sha256(store.ENTITLEMENT_CORRECTIONS)}] if data_version == "v2" else []),
+        "outputs": outputs,
         "baseline_check_passed": result["baseline_check"]["passed"], "disclaimer": DISCLAIMER,
     }
     (run_dir / "manifest.json").write_text(json.dumps(manifest, indent=2, default=_json_default), encoding="utf-8")
@@ -374,10 +395,12 @@ def main(argv: list[str] | None = None) -> int:
     sub = ap.add_subparsers(dest="command", required=True)
     r = sub.add_parser("run", help="run the ported backtest into a new runs/<run_id>/ folder")
     r.add_argument("--run-id", default=None, help="folder name under runs/ (default bam_run_<time>)")
+    r.add_argument("--data-version", choices=store.DATA_VERSIONS, default=store.DATA_VERSION,
+                   help="v2 (default): legacy inputs + A9c corrections; v1: legacy inputs, reproduces the legacy baseline")
     args = ap.parse_args(argv)
     if args.command == "run":
         run_id = args.run_id or lr.default_run_id("bam_run")
-        out = run(run_id, argv=argv)
+        out = run(run_id, argv=argv, data_version=args.data_version)
         result = json.loads((out / "result.json").read_text(encoding="utf-8"))
         b = result["baseline_check"]
         print(f"Wrote {out}")

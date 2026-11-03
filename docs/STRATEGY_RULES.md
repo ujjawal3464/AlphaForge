@@ -57,7 +57,9 @@ BAM + cash facts: 116 reviews, 44 cash reviews, 13 cash intervals, 446 of 1,197 
 
 Cash intervals (entry → re-entry, at the open): 2022-02-01→04-01; 2022-05-02→07-18; 2022-10-03→11-01; 2023-01-02→04-17; 2023-11-01→11-16; 2024-03-18→04-01; 2024-10-16→12-16; 2025-01-01→04-01; 2025-08-01→09-16; 2025-10-01→10-16; 2025-12-16→2026-01-01; 2026-01-16→04-16; 2026-09-16→open on 2026-10-30.
 
-Earlier periods (BAM + cash → BAM + gold CAGR): 2016–2020 18.02% → 24.91%; 2017–2020 16.77% → 25.42%; 2016–2018 19.06% → 20.96% (worse drawdown). Gold's recent rally inflates the 2022–26 gain.
+Earlier periods (BAM + cash → BAM + gold CAGR), data v2²: 2016–2020 18.11% → 25.00%; 2017–2020 16.88% → 25.53%. Legacy (v1): 2016–2020 18.02% → 24.91%; 2017–2020 16.77% → 25.42%; 2016–2018 19.06% → 20.96% (worse drawdown; legacy figure, not recomputed). Gold's recent rally inflates the 2022–26 gain.
+
+² Data v2 (3 Nov 2026, owner-approved re-baseline, hard rule 10) adds 21 corporate actions the legacy parser skipped (3 splits, 18 dividends; A9c, `docs/AUDIT_A9.md`). It changes one review (2017-02-15 drops HINDALCO) and only these four early numbers; every 2022–26 number above is identical under v1 and v2. `bam run` checks v2; `bam run --data-version v1` reproduces the legacy values. See `docs/HANDOFF.md`.
 
 Other findings: gilt ETFs failed volume checks; SilverBeES and LIQUIDCASE missing for early intervals (held as cash).
 

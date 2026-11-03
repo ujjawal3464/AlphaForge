@@ -27,7 +27,7 @@ pytestmark = pytest.mark.golden
 def signal_inputs():
     from conftest import _need_data
     _need_data()
-    return la.load_signal_inputs()
+    return la.load_signal_inputs(data_version="v1")  # compared with ported_signals (v1)
 
 
 @pytest.fixture(scope="session")

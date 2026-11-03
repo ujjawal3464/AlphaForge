@@ -3,3 +3,6 @@ tests/golden/** -text
 legacy_ref/** -text
 docs/FROZEN_RESEARCH_RULES.md -text
 docs/legacy/** -text
+
+# Reviewed data corrections: keep bytes stable so run manifests hash the same file on every OS
+src/bam/data/corrections/** -text

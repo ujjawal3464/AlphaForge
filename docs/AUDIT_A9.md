@@ -6,7 +6,7 @@ Started 3 Nov 2026. Checks the ported engine (`src/bam/`) against the written ru
 |---|---|---|
 | A9a | Formulas: momentum, OLS alpha, Wilder RSI, SMAs, breadth tests and eligibility, top-10 ranking and ties, intersection, equity gate | Done |
 | A9b | Membership samples vs NSE index notices; 201-member snapshots; effective-date timing | Done |
-| A9c | Costs, cash dividends and split/bonus handling in the ledger; symbol identity | Done (input gaps found; owner decisions open) |
+| A9c | Costs, cash dividends and split/bonus handling in the ledger; symbol identity | Done (missing entitlements fixed in data v2; demerger rule open) |
 
 ---
 
@@ -145,7 +145,7 @@ Fast tests: `tests/unit/test_audit_ledger.py` (parser cases, including the missp
   - The close-fill versions fall by 0.01–0.02 points.
   - Max drawdowns are unchanged.
   - **The protected 2022–26 numbers are unchanged** (28.82%), as are all reviews after 2017-02-15.
-- **Decision for the owner:** correct `parsed_entitlements.csv` into a new data version and re-baseline the 2016/2017 figures, or keep it as a disclosed limitation.
+- **Fixed (3 Nov 2026, owner-approved):** data version v2 applies the 21 corrections from `src/bam/data/corrections/entitlements_v2.csv` in memory; `data/raw/` is unchanged. `bam run` now uses v2 and checks the re-baselined early-period numbers (`docs/STRATEGY_RULES.md` §3). This audit and the golden tests still run on v1.
 
 **2. Demergers and rights issues are not adjusted in the signal prices (rule gap).** The rule adjusts signal prices for splits and bonuses only. 101 entitlement rows are flagged for review: demergers, schemes of arrangement and rights issues. The ledger stops if one hits a held stock, and that never happens.
 

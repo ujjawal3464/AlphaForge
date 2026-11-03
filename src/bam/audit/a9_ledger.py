@@ -69,7 +69,7 @@ def parse_subject(subject: str) -> tuple[float, float]:
 
 def entitlement_check(raw_dir: Path) -> tuple[dict, pd.DataFrame]:
     rel = pd.read_csv(raw_dir / "relevant_corporate_actions.csv", parse_dates=["date"])
-    ent = store.load_entitlements(raw_dir)
+    ent = store.load_entitlements(raw_dir, "v1")  # the audit examines the legacy file
     rel[["mult", "cash"]] = [parse_subject(s) for s in rel.subject]
     key = ["symbol", "date", "subject"]
     m = rel.merge(ent.drop_duplicates(key), on=key, how="left", indicator=True)
@@ -311,14 +311,14 @@ def effect_estimate(raw, prices, days, bench, membership, ent, corrected, base_s
 def run_ledger_audit(raw_dir: Path = store.LEGACY_RAW, effect: bool = True) -> dict:
     from bam.signals.select import build_signals_from_store
     raw = store.load_raw_prices(raw_dir)
-    ent = store.load_entitlements(raw_dir)
+    ent = store.load_entitlements(raw_dir, "v1")
     days = store.load_trading_days(raw_dir)
     ents, corrected = entitlement_check(raw_dir)
     missing = ents.pop("_missed")
     market = market_check(raw, ent)
     market_corrected = market_check(raw, corrected)
     prices = PriceTables.from_raw(raw)
-    sig = build_signals_from_store(raw_dir)
+    sig = build_signals_from_store(raw_dir, "v1")
     ledgers = {}
     for start, fill in LEDGER_CONFIGS:
         results, _ = run_gross_and_net(prices, sig.signals, ent, fill, start)

@@ -70,9 +70,10 @@ def build_signals(cl: pd.DataFrame, bench: pd.Series, days: pd.DatetimeIndex, me
     return SignalResult(pd.DataFrame(records), pd.DataFrame(rankings))
 
 
-def build_signals_from_store(raw_dir: Path = store.LEGACY_RAW) -> SignalResult:
-    """Load inputs from ``raw_dir`` and build the review log."""
+def build_signals_from_store(raw_dir: Path = store.LEGACY_RAW, data_version: str = store.DATA_VERSION) -> SignalResult:
+    """Load inputs from ``raw_dir`` (entitlements at ``data_version``) and build the review log."""
     days = store.load_trading_days(raw_dir)
-    cl = corporate_actions.split_adjusted_closes(store.load_raw_prices(raw_dir), store.load_entitlements(raw_dir), days)
+    cl = corporate_actions.split_adjusted_closes(store.load_raw_prices(raw_dir),
+                                                 store.load_entitlements(raw_dir, data_version), days)
     bench = store.load_index_close(days, "NIFTY50", raw_dir)
     return build_signals(cl, bench, days, Membership(store.load_membership(raw_dir)))

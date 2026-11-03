@@ -1,0 +1,22 @@
+action,symbol,date,subject,share_multiplier,cash_per_share,source,reason
+add,HEXAWARE,2014-07-31,Interim Div-Rs.1.60 Per Share,1.0,1.6,relevant_corporate_actions.csv (NSE corporate actions),dividend skipped by the legacy parser (subject abbreviated or misspelt)
+add,HEXAWARE,2014-11-12,Interim Divided - Rs 2.35/- Per Share (Purpose Revised),1.0,2.35,relevant_corporate_actions.csv (NSE corporate actions),dividend skipped by the legacy parser (subject abbreviated or misspelt)
+add,CRISIL,2015-07-23,Int Div - Rs 4/- Per Share (Purpose Revised),1.0,4.0,relevant_corporate_actions.csv (NSE corporate actions),dividend skipped by the legacy parser (subject abbreviated or misspelt)
+set_cash,GLAXO,2015-07-23,Annual General Meeting/Dividend - Rs 62..50/- Per Share,,62.5,relevant_corporate_actions.csv (NSE corporate actions),"amount written ""62..50"" in the NSE subject; legacy parser could not read it"
+set_cash,WELSPUNIND,2016-03-21, Interim Div - Rs 6/- Per Share + Face Value Split (Sub-Division) - From Rs 10/- Per Share To Re 1/- Per Share ,,6.0,relevant_corporate_actions.csv (NSE corporate actions),dividend combined with a split in one subject; legacy parser kept only the split
+add,ABBOTINDIA,2016-07-08,Annual General Meeting/Divided - Rs 35/- Per Share,1.0,35.0,relevant_corporate_actions.csv (NSE corporate actions),dividend skipped by the legacy parser (subject abbreviated or misspelt)
+add,SOLARINDS,2016-07-13,Fv Splt Frm Rs 10 To Rs 2,5.0,0.0,relevant_corporate_actions.csv (NSE corporate actions),split skipped by the legacy parser (subject abbreviated or misspelt)
+add,KOTAKBANK,2016-07-14,Annual General Meeting/ Divdend - Re 0.50/- Per Share,1.0,0.5,relevant_corporate_actions.csv (NSE corporate actions),dividend skipped by the legacy parser (subject abbreviated or misspelt)
+add,VAKRANGEE,2016-09-22,Annual General Meeting/ Divided - Rs 1.25/- Per Share,1.0,1.25,relevant_corporate_actions.csv (NSE corporate actions),dividend skipped by the legacy parser (subject abbreviated or misspelt)
+add,KARURVYSYA,2016-11-17,Fv Splt Frm Rs 10 To Rs 2,5.0,0.0,relevant_corporate_actions.csv (NSE corporate actions),split skipped by the legacy parser (subject abbreviated or misspelt)
+add,JSWSTEEL,2017-01-04,Fv Splt Frm Rs 10 To Re 1,10.0,0.0,relevant_corporate_actions.csv (NSE corporate actions),split skipped by the legacy parser (subject abbreviated or misspelt)
+add,BAJAJFINSV,2017-07-06,Annual General Meeting/Div-Rs 1.75 Per Share,1.0,1.75,relevant_corporate_actions.csv (NSE corporate actions),dividend skipped by the legacy parser (subject abbreviated or misspelt)
+add,THERMAX,2017-07-27,Annual General Meeing/Ividend - Rs 6 Per Share,1.0,6.0,relevant_corporate_actions.csv (NSE corporate actions),dividend skipped by the legacy parser (subject abbreviated or misspelt)
+add,SADBHAV,2017-09-14,Annual General Meeting/Div-Re 0.75 Per Share,1.0,0.75,relevant_corporate_actions.csv (NSE corporate actions),dividend skipped by the legacy parser (subject abbreviated or misspelt)
+add,COLPAL,2017-12-18,Int Div - Rs 4/- Per Share (Purpose Revised),1.0,4.0,relevant_corporate_actions.csv (NSE corporate actions),dividend skipped by the legacy parser (subject abbreviated or misspelt)
+add,HCLTECH,2018-08-02,Int Div- 2 Per Share (Purpose Revised),1.0,2.0,relevant_corporate_actions.csv (NSE corporate actions),dividend skipped by the legacy parser (subject abbreviated or misspelt)
+add,TCS,2018-10-23,Int Div Rs 4 Per Sh,1.0,4.0,relevant_corporate_actions.csv (NSE corporate actions),dividend skipped by the legacy parser (subject abbreviated or misspelt)
+add,MINDTREE,2018-10-25,Interim Div - Rs 3 Per Share,1.0,3.0,relevant_corporate_actions.csv (NSE corporate actions),dividend skipped by the legacy parser (subject abbreviated or misspelt)
+add,NHPC,2019-02-18,Int Div - Rs 0.71 Per Sh,1.0,0.71,relevant_corporate_actions.csv (NSE corporate actions),dividend skipped by the legacy parser (subject abbreviated or misspelt)
+add,SUNDARMFIN,2019-07-03,Agm/Spl Div- Rs.5/- Div-7.5/-,1.0,12.5,relevant_corporate_actions.csv (NSE corporate actions),dividend skipped by the legacy parser (subject abbreviated or misspelt)
+add,NESTLEIND,2020-10-29,Interim Dividned - Rs 135 Per Share,1.0,135.0,relevant_corporate_actions.csv (NSE corporate actions),dividend skipped by the legacy parser (subject abbreviated or misspelt)

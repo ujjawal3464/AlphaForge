@@ -4,6 +4,49 @@ Newest entry first. Each entry: what changed, what was checked, what remains.
 
 ---
 
+## 3 Nov 2026 — A9c fix: data version v2 with the missing entitlements (owner-approved re-baseline)
+
+The owner approved fixing the 21 entitlements A9c found missing ("Yes, fix them").
+
+### What changed
+
+- New `src/bam/data/corrections/entitlements_v2.csv` (in Git, `-text`). It has 21 reviewed rows, each naming its exact NSE subject in `relevant_corporate_actions.csv`:
+  - 19 `add`: the 3 face-value splits (SOLARINDS 2016-07-13 ×5, KARURVYSYA 2016-11-17 ×5, JSWSTEEL 2017-01-04 ×10) and 16 cash dividends.
+  - 2 `set_cash`: GLAXO 2015-07-23 ₹62.50 and WELSPUNIND 2016-03-21 ₹6.
+- `store.load_entitlements(raw_dir, version)`: `v1` = legacy file unchanged, `v2` (default) = v1 + corrections, applied in memory. It refuses corrections that no longer fit. `data/raw/` is untouched.
+- The data version is threaded through `build_signals_from_store`, `lookahead.load_signal_inputs` and `cli.compute`.
+- `bam run --data-version v2|v1`, default v2: the run manifest records the version and the corrections file's SHA-256, and REPORT.md states the version. The protected early-period numbers per version are in `cli.PROTECTED_EARLY_BY_VERSION`.
+- Pinned to v1 because they compare with legacy outputs or audit the legacy file: `tests/conftest.py` fixtures, the `bam_run` fixture in `test_port_metrics.py`, the look-ahead golden fixture, `a9_formulas.py`, `a9_ledger.py`.
+- Docs: `STRATEGY_RULES.md` §3 (v2 early numbers, v1 kept, footnote ²), `DECISIONS.md`, `DATA_SOURCES.md` §3, `AUDIT_A9.md`, `TASKS.md`.
+- Tests: `tests/unit/test_data_versions.py` (5) and `tests/golden/test_data_v2.py` (3).
+
+### Protected numbers: reason for the change (hard rule 10)
+
+| Number | v1 (legacy) | v2 |
+|---|---:|---:|
+| 2016–2020 BAM + cash CAGR | 18.02% | 18.11% |
+| 2016–2020 BAM + gold CAGR | 24.91% | 25.00% |
+| 2017–2020 BAM + cash CAGR | 16.77% | 16.88% |
+| 2017–2020 BAM + gold CAGR | 25.42% | 25.53% |
+
+- **Cause:** with JSWSTEEL's 2017 split restored, the 2017-02-15 review drops HINDALCO and holds 5 stocks instead of 6. It is the only review that changes, out of 259.
+- **No effect from the dividends:** no added dividend falls on a held stock, so none is credited.
+- **Unchanged:** all 27 other protected numbers, including every 2022–26 number, plus max drawdowns and cash intervals.
+- **Not recomputed:** the legacy 2016–2018 figure, which no current study produces.
+
+### What was checked
+
+- Full suite with the v1 pins: 326 passed, 1 failed, 8 skipped, 1 xfailed. The failure was the `bam_run` golden fixture, which ran the new v2 default against legacy files; it is now pinned to v1, and that file passes 14/14.
+- `bam run --run-id bam_run_v2_20261103`: **baseline check PASS 31/31 (v2)**; the 2022–26 table is identical to §3.
+- v1 still reproduces the legacy baseline 31/31 (`compute(data_version="v1")`).
+
+### What remains
+
+- Owner decisions still open: a demerger adjustment rule (A9c sensitivity −0.5 to −0.9 points); the 2021-09-30 membership change (A9b); the close-fill parking guard gap (A10).
+- Not pushed.
+
+---
+
 ## 3 Nov 2026 — A9c audit: costs, dividends, splits/bonuses, symbol identity (A9 complete)
 
 ### What changed

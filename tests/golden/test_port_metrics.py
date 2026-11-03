@@ -90,7 +90,7 @@ def bam_run():
     from conftest import _need_data
     _need_data()
     run_id = lr.default_run_id("pytest_bam_run")
-    assert cli.main(["run", "--run-id", run_id]) == 0
+    assert cli.main(["run", "--run-id", run_id, "--data-version", "v1"]) == 0  # compared with legacy golden files
     return lr.ROOT / "runs" / run_id
 
 

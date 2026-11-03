@@ -25,3 +25,14 @@ Path: `D:\Zerodha connect\bam-project` (backup archive: `D:\Zerodha connect\zero
 | Raw NSE archives | `work/bhav/`, `work/bhav_parsed*/`, `work/etf_bhav_parsed*/`, `work/stocks/`, `work/prices/`, `work/index-history/`, `work/membership/`, `work/official_notices/` | `data/raw/legacy/` |
 
 Never copy `work/config.before-kite-reset.toml`.
+
+## 3. Data versions and corrections
+
+`data/raw/` is immutable. Corrections are reviewed, sourced rows kept in Git and applied in memory:
+
+| Version | Entitlements | Used by |
+|---|---|---|
+| v1 | `data/raw/legacy/parsed_entitlements.csv` unchanged | Golden reproduction and port tests, A9/A10 audits, `bam run --data-version v1` |
+| v2 (default) | v1 + `src/bam/data/corrections/entitlements_v2.csv` (21 rows, A9c) | `bam run`, new research |
+
+Each correction row names the exact NSE subject in `relevant_corporate_actions.csv`, the action (`add` a missing row, or `set_cash` on a row whose amount was not read) and the reason. The loader refuses to apply a correction that no longer fits the file (e.g. an `add` already present, or `set_cash` on a row already credited). Run manifests record the data version and the SHA-256 of the corrections file.

@@ -36,7 +36,7 @@ def _split(s) -> list[str]:
 
 def run_formula_audit(raw_dir: Path = store.LEGACY_RAW) -> dict:
     days = store.load_trading_days(raw_dir)
-    cl = corporate_actions.split_adjusted_closes(store.load_raw_prices(raw_dir), store.load_entitlements(raw_dir), days)
+    cl = corporate_actions.split_adjusted_closes(store.load_raw_prices(raw_dir), store.load_entitlements(raw_dir, "v1"), days)
     bench = store.load_index_close(days, "NIFTY50", raw_dir)
     membership = Membership(store.load_membership(raw_dir))
     ported = build_signals(cl, bench, days, membership)
