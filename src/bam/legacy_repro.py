@@ -77,7 +77,7 @@ PROTECTED_PARKING = [  # choice, net CAGR %, max drawdown %, ending value (rupee
     ("GOLDBEES", 42.17, 24.44, 54.54e5, 1e3),
     ("SILVERBEES", 38.74, 45.01, 48.49e5, 1e3),
     ("GOLDBEES+SILVERBEES", 40.88, 35.10, 52.19e5, 1e3),
-    ("GOLDBEES+LIQUIDCASE", 35.28, 17.26, 42.92e5, 1e3),
+    ("GOLDBEES+LIQUIDCASE", 35.27, 17.26, 42.92e5, 1e3),  # was 35.28 (double rounding), corrected 3 Nov 2026
 ]
 PROTECTED_EARLY = [("2016-2020", "CASH_0", 18.02), ("2016-2020", "GOLDBEES", 24.91),
                    ("2017-2020", "CASH_0", 16.77), ("2017-2020", "GOLDBEES", 25.42)]

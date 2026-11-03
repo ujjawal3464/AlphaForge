@@ -24,7 +24,7 @@ Phases moved from CLAUDE.md §9. Work one small task at a time; each ends with a
 | A4 | Split CLAUDE.md into `docs/` | Done 3 Nov 2026 |
 | A5 | First commit, then first `docs/HANDOFF.md` entry | Done 3 Nov 2026 |
 | A5b | Copy extra inputs the legacy scripts read (owner-approved) | Done 3 Nov 2026 |
-| A6 | One-command reproduction: `src/bam/legacy_repro.py` | Built 3 Nov 2026; 15/15 golden, 30/31 protected (Gold/Liquid CAGR rounding, owner decision pending) |
+| A6 | One-command reproduction: `src/bam/legacy_repro.py` | Done 3 Nov 2026; 15/15 golden, 31/31 protected (after owner-approved 35.28%→35.27% rounding fix) |
 
 ## Phase A — next (not started)
 

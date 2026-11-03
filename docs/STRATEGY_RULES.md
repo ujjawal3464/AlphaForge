@@ -49,7 +49,9 @@ From the legacy reconstruction, 3 Jan 2022 – 30 Oct 2026, ₹10 L start, net o
 | Gold (GOLDBEES) | 42.17% | 24.44% | ₹54.54 L |
 | Silver (SILVERBEES) | 38.74% | 45.01% | ₹48.49 L |
 | Gold / Silver 50/50 | 40.88% | 35.10% | ₹52.19 L |
-| Gold / Liquid 50/50 | 35.28% | 17.26% | ₹42.92 L |
+| Gold / Liquid 50/50 | 35.27%¹ | 17.26% | ₹42.92 L |
+
+¹ Corrected from 35.28% on 3 Nov 2026 with the owner's approval (hard rule 10). The exact legacy value is 35.274991%, and the legacy golden report prints 35.27%; 35.28% came from rounding 35.275% again. No result changed. See `docs/HANDOFF.md`, A6 entry.
 
 BAM + cash facts: 116 reviews, 44 cash reviews, 13 cash intervals, 446 of 1,197 daily closes in cash. Annual net: 2022 29.74%, 2023 70.01%, 2024 26.89%, 2025 9.72%, 2026 YTD 10.41%.
 

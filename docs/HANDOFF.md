@@ -31,10 +31,14 @@ Newest entry first. Each entry: what changed, what was checked, what remains.
 - 2016–2018 earlier-period figures (19.06% → 20.96%): not in the copied scripts' outputs.
 - Deeper rebuild from raw archives (reconcile scripts → `reconciled_etf_prices.csv`, membership from notices) not attempted; the run starts from the copied key data files.
 
+### Protected-number correction (owner-approved, same day)
+
+- **Owner approved** changing Gold/Liquid 50/50 net CAGR in `docs/STRATEGY_RULES.md` §3 from 35.28% to **35.27%** (hard rule 10). Reason: the exact legacy value is 35.274991% (golden `comparison.csv`, reproduced here), and the legacy golden report prints 35.27%; 35.28% was a double rounding (35.274991 → 35.275 → 35.28). **No computed result changed**; only the printed figure. `docs/legacy/BAM_PROJECT_HANDOFF.md` is a hash-locked legacy copy and still shows 35.28%.
+- Runner constant updated to match. Re-run `legacy_repro_a6_after_fix`: 39/39 inputs, 15/15 golden files, **31/31 protected checks, PASS (exit 0)**.
+
 ### What remains
 
-1. **Owner decision:** correct the Gold/Liquid figure in `docs/STRATEGY_RULES.md` §3 from 35.28% to 35.27% (with this entry as the reason, per hard rule 10), or keep it. Until then the runner reports FAIL on that one check and exits 1.
-2. A7: turn these comparisons into pytest golden tests.
+1. A7: turn these comparisons into pytest golden tests.
 
 ---
 
