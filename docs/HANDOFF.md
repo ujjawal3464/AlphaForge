@@ -4,6 +4,31 @@ Newest entry first. Each entry: what changed, what was checked, what remains.
 
 ---
 
+## 3 Nov 2026 — A8b port: ledger
+
+### What changed
+
+- `src/bam/engine/costs.py`: stock 0.175% and ETF 0.05% per side, ETF sensitivities 0.10% / 0.20%.
+- `src/bam/engine/ledger.py`: port of `run_bam_ledger.py`. `PriceTables.from_raw`, `run_ledger(prices, signals, actions, rate, fill, start)` → `LedgerResult` (daily NAV, trades, dividends, issues, `complete`), `equal_weight_target_value` (bisection so holdings + costs = wealth), `run_gross_and_net` (+ legacy audit summary), `ledger_suffix`. Order of operations per day: corporate actions at ex-date → rebalance at the open (or close) on execution dates → value at the close. Stops and reports on a review-flagged action for a held stock, a missing/zero-volume execution price, or a missing closing valuation; never fills on carried-forward prices.
+- `tests/conftest.py`: `ported_ledgers` fixture (the same six configurations as the legacy run, on the *ported* signals).
+
+### What was checked
+
+- **42/42 ledger outputs byte-identical** to the legacy run: NAV, trades and dividends for gross and net × 6 configurations (2016/2017/2022 starts × open/close fill); the 6 audit summaries match as text, with no issues and complete price paths. (On Windows the legacy `write_text` writes CRLF line endings, so the audit JSON is compared after normalising them.)
+- Ported 2022 net NAV vs `tests/golden/bam_2022_2026_step1/BAM_daily_NAV.csv`: numerically equal; ending value ₹33,90,302.50.
+- 9 new unit tests on a 4-day synthetic market: target value pays costs from wealth; open-fill buy with cost and close valuation; close fill and cash regime; split then dividend on ex-dates; review flag stops the ledger; actions on unheld stocks ignored; no fill without volume, stop on missing close; start date; suffixes.
+- Full suite: **92 passed** (104 s).
+
+### Notes
+
+- Each full test run creates a ~116 MB `runs/pytest_golden_<time>/` folder; six exist now (~700 MB). Not deleted (earlier run outputs are kept); prune by hand or decide a retention rule.
+
+### What remains
+
+- A8c parking simulation; A8d metrics, summaries and a `bam run` CLI.
+
+---
+
 ## 3 Nov 2026 — A8a port: data loaders, membership, signals
 
 A8 is split into small slices (see `docs/TASKS.md`); this is the first.

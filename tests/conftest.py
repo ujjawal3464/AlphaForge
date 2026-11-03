@@ -22,3 +22,18 @@ def ported_signals():
     _need_data()
     from bam.signals.select import build_signals_from_store
     return build_signals_from_store()
+
+
+LEDGER_CONFIGS = [(None, "open"), (None, "close"), ("2017-01-01", "open"), ("2017-01-01", "close"),
+                  ("2022-01-01", "open"), ("2022-01-01", "close")]  # same six runs as legacy_repro.STEPS
+
+
+@pytest.fixture(scope="session")
+def ported_ledgers(ported_signals):
+    """{legacy suffix: (results by 'gross'/'net', audit summary)} from the ported engine, on ported signals."""
+    from bam.data import store
+    from bam.engine.ledger import PriceTables, ledger_suffix, run_gross_and_net
+    prices = PriceTables.from_raw(store.load_raw_prices())
+    actions = store.load_entitlements()
+    return {ledger_suffix(fill, start): run_gross_and_net(prices, ported_signals.signals, actions, fill, start)
+            for start, fill in LEDGER_CONFIGS}
