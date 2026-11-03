@@ -4,6 +4,47 @@ Newest entry first. Each entry: what changed, what was checked, what remains.
 
 ---
 
+## 3 Nov 2026 — A8a port: data loaders, membership, signals
+
+A8 is split into small slices (see `docs/TASKS.md`); this is the first.
+
+### What changed
+
+| Module | Contents |
+|---|---|
+| `src/bam/data/store.py` | Read-only loaders for `data/raw/legacy/`: raw NSE prices, trading days, entitlements, membership, index closes from Kite JSON chunks (raises on a missing close) |
+| `src/bam/data/corporate_actions.py` | `split_adjusted_closes`: divides history before each ex-date by the share multiplier |
+| `src/bam/universe/membership.py` | `Membership.members_on(dt)`: latest snapshot effective on/before the date |
+| `src/bam/signals/momentum.py` | 0.4 × 63 + 0.3 × 126 + 0.3 × 252-session score |
+| `src/bam/signals/alpha.py` | 378-session OLS intercept, risk-free 6.5%/yr |
+| `src/bam/signals/breadth.py` | Wilder RSI(14), six tests, eligibility |
+| `src/bam/signals/schedule.py` | Review dates (≤15th and month-end) |
+| `src/bam/signals/select.py` | Top-10 ranking (stable, alphabetical ties), intersection, 50% breadth gate; `build_signals_from_store()` |
+
+Frozen parameters are named constants at the top of each module. Arithmetic order follows the legacy script exactly so floats match bit for bit. `tests/conftest.py` now holds the shared `repro` and `ported_signals` fixtures.
+
+### What was checked
+
+- Ported review log (259 reviews) is **byte-identical** to `data/raw/legacy/draft_bam_signals.csv`.
+- Ported per-member rankings (51,923 rows) are **byte-identical** to the legacy run's `draft_signal_inputs.csv`.
+- 11 new unit tests on synthetic data: RSI seed, flat, rising, a hand-computed Wilder step and restart after a gap; momentum weights; alpha recovers a known intercept and is NaN with a gap in the window; breadth tests and eligibility; split adjustment; review dates; alphabetical ties; point-in-time membership.
+- Full suite: **40 passed** (73 s).
+
+### Observations for the A9 audit (not changed; rules are frozen)
+
+- Breadth eligibility in code also requires a valid RSI; the written rule lists 200 valid closes, a valid current close and the 55-session comparison. With 200 consecutive valid closes RSI is always seeded, so this is probably never binding. A9 should confirm.
+- The written rule says alpha "requires complete aligned history". The code enforces it on the stock's 378 returns; the Nifty 50 series is required to be complete for all days (the loader raises otherwise).
+
+### Not ported (diagnostics only)
+
+- `draft_held_action_blockers.csv` and `draft_signal_summary.json` from the legacy signals script. Nothing downstream reads them; port with the ledger if needed.
+
+### What remains
+
+- A8b ledger (`src/bam/engine/`), A8c parking, A8d metrics and summaries, each with byte- or golden-level checks.
+
+---
+
 ## 3 Nov 2026 — A7 golden test harness
 
 ### What changed

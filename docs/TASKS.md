@@ -29,6 +29,10 @@ Phases moved from CLAUDE.md §9. Work one small task at a time; each ends with a
 
 ## Phase A — next (not started)
 
-- A8 Port into `src/bam/` module by module, golden tests green after each.
+- A8 Port into `src/bam/` module by module, golden tests green after each:
+  - A8a data loaders, membership, signals — done 3 Nov 2026 (byte-identical signals and rankings; 40 tests pass)
+  - A8b ledger (stock/cash accounting, costs, dividends, open/close fills, start dates) vs `draft_nav_*` and golden step1 NAV
+  - A8c parking simulation vs golden parking folders
+  - A8d metrics and summaries (CAGR, drawdown, intervals, annual returns) vs protected numbers; `bam run` CLI
 - A9 Independent audit: Wilder RSI, OLS alpha, SMAs, membership samples, costs, dividends.
 - A10 Look-ahead test.

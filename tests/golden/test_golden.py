@@ -76,12 +76,7 @@ def test_compare_frames_detects_differences():
 
 # --- golden tests: full reproduction ------------------------------------------------------------------
 
-@pytest.fixture(scope="session")
-def repro():
-    if not (lr.RAW / "raw_nse_prices.pkl").exists():
-        pytest.skip("data/raw/legacy is not present (not in Git); see docs/DATA_MANIFEST.md")
-    return lr.reproduce(lr.default_run_id("pytest_golden"))
-
+# ``repro`` fixture: tests/conftest.py
 
 @pytest.mark.golden
 def test_all_steps_succeed(repro):
