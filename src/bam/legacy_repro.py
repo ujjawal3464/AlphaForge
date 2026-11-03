@@ -212,8 +212,13 @@ def compare_golden(run: Path) -> list[dict]:
     return out
 
 
-def check(name: str, got, want, ok: bool) -> dict:
-    return {"check": name, "regenerated": got, "protected": want, "result": "PASS" if ok else "FAIL"}
+# Protected-check groups, one pytest case each in tests/golden/test_golden.py
+PROTECTED_GROUPS = {"parking_2022_2026": 15, "early_period": 4, "bam_cash_facts": 6, "cash_intervals": 1,
+                    "annual_returns": 5}  # group -> expected number of checks
+
+
+def check(group: str, name: str, got, want, ok: bool) -> dict:
+    return {"group": group, "check": name, "regenerated": got, "protected": want, "result": "PASS" if ok else "FAIL"}
 
 
 def check_protected(run: Path) -> list[dict]:
@@ -223,16 +228,17 @@ def check_protected(run: Path) -> list[dict]:
     m = m[m.cohort.eq("2022_full_with_disclosed_fallback") & m["fill"].eq("open") & m.etf_cost_per_side.eq(0.0005)]
     for choice, cagr, dd, end, unit in PROTECTED_PARKING:
         r = m[m.choice.eq(choice)].iloc[0]
-        res.append(check(f"{choice} net CAGR %", round(r.cagr * 100, 2), cagr, round(r.cagr * 100, 2) == cagr))
-        res.append(check(f"{choice} max drawdown %", round(-r.max_drawdown * 100, 2), dd, round(-r.max_drawdown * 100, 2) == dd))
+        g = "parking_2022_2026"
+        res.append(check(g, f"{choice} net CAGR %", round(r.cagr * 100, 2), cagr, round(r.cagr * 100, 2) == cagr))
+        res.append(check(g, f"{choice} max drawdown %", round(-r.max_drawdown * 100, 2), dd, round(-r.max_drawdown * 100, 2) == dd))
         got = round(r.final_wealth / unit) * unit
-        res.append(check(f"{choice} ending value", round(got, 2), end, abs(got - end) < unit / 2))
+        res.append(check(g, f"{choice} ending value", round(got, 2), end, abs(got - end) < unit / 2))
 
     e = pd.read_csv(run / "outputs/bam_2016_2020_parking/comparison.csv")
     e = e[e["fill"].eq("open") & e.etf_cost_per_side.eq(0.0005)]
     for period, choice, cagr in PROTECTED_EARLY:
         got = round(e[e.period.eq(period) & e.choice.eq(choice)].cagr.iloc[0] * 100, 2)
-        res.append(check(f"{period} {choice} CAGR %", got, cagr, got == cagr))
+        res.append(check("early_period", f"{period} {choice} CAGR %", got, cagr, got == cagr))
 
     net = pd.read_csv(run / "work/draft_nav_net_2022.csv", parse_dates=["date"])
     gross = pd.read_csv(run / "work/draft_nav_gross_2022.csv", parse_dates=["date"])
@@ -246,23 +252,26 @@ def check_protected(run: Path) -> list[dict]:
              "cash_intervals": len(starts), "cash_sessions": int(cash.sum()), "total_sessions": len(net),
              "gross_cagr_pct": round(((gross.nav.iloc[-1] / 1e6) ** (1 / years) - 1) * 100, 2)}
     for k, want in PROTECTED_CASH_FACTS.items():
-        res.append(check(k, facts[k], want, facts[k] == want))
+        res.append(check("bam_cash_facts", k, facts[k], want, facts[k] == want))
     got_iv = list(zip(starts, ends + [None] * (len(starts) - len(ends))))
-    res.append(check("cash intervals (entry -> re-entry)", got_iv, PROTECTED_INTERVALS, got_iv == PROTECTED_INTERVALS))
+    res.append(check("cash_intervals", "cash intervals (entry -> re-entry)", got_iv, PROTECTED_INTERVALS, got_iv == PROTECTED_INTERVALS))
     s = net.set_index("date").nav
     yearly = s.groupby(s.index.year).last()
     yr = yearly.pct_change()
     yr.iloc[0] = yearly.iloc[0] / 1e6 - 1
     for y, want in PROTECTED_ANNUAL.items():
         got = round(yr.loc[y] * 100, 2)
-        res.append(check(f"annual net {y} %", got, want, got == want))
+        res.append(check("annual_returns", f"annual net {y} %", got, want, got == want))
     return res
 
 
-def main() -> int:
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--run-id", default="legacy_repro_" + datetime.now().strftime("%Y%m%d_%H%M%S"))
-    run = ROOT / "runs" / ap.parse_args().run_id
+def default_run_id(prefix: str = "legacy_repro") -> str:
+    return f"{prefix}_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+
+
+def reproduce(run_id: str) -> dict:
+    """Stage, run and compare into runs/<run_id>; write manifest.json and REPORT.md; return the manifest."""
+    run = ROOT / "runs" / run_id
     if run.exists():
         raise SystemExit(f"{run} exists; runs are never overwritten")
     started = datetime.now().isoformat(timespec="seconds")
@@ -298,7 +307,15 @@ def main() -> int:
               f"{r['protected'] if 'intervals' not in r['check'] else '13 intervals'} | {r['result']} |" for r in protected]
     lines += ["", "Research only, not investment advice. Past results don't predict future returns.", ""]
     (run / "REPORT.md").write_text("\n".join(lines), encoding="utf-8")
+    return manifest
 
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--run-id", default=default_run_id())
+    manifest = reproduce(ap.parse_args().run_id)
+    run, golden, protected, passed = (ROOT / "runs" / manifest["run_id"], manifest["golden_comparison"],
+                                      manifest["protected_checks"], manifest["passed"])
     fails = [r for r in golden + protected if r["result"] != "PASS"]
     print(f"Golden files: {sum(r['result'] == 'PASS' for r in golden)}/{len(golden)} pass; "
           f"protected checks: {sum(r['result'] == 'PASS' for r in protected)}/{len(protected)} pass")

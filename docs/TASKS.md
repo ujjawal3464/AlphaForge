@@ -25,10 +25,10 @@ Phases moved from CLAUDE.md §9. Work one small task at a time; each ends with a
 | A5 | First commit, then first `docs/HANDOFF.md` entry | Done 3 Nov 2026 |
 | A5b | Copy extra inputs the legacy scripts read (owner-approved) | Done 3 Nov 2026 |
 | A6 | One-command reproduction: `src/bam/legacy_repro.py` | Done 3 Nov 2026; 15/15 golden, 31/31 protected (after owner-approved 35.28%→35.27% rounding fix) |
+| A7 | Golden test harness: `tests/golden/test_golden.py`, `pytest.ini` | Done 3 Nov 2026; 27 tests pass |
 
 ## Phase A — next (not started)
 
-- A7 Golden test harness comparing against `tests/golden/`.
 - A8 Port into `src/bam/` module by module, golden tests green after each.
 - A9 Independent audit: Wilder RSI, OLS alpha, SMAs, membership samples, costs, dividends.
 - A10 Look-ahead test.

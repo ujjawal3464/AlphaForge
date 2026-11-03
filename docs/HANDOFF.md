@@ -4,6 +4,46 @@ Newest entry first. Each entry: what changed, what was checked, what remains.
 
 ---
 
+## 3 Nov 2026 — A7 golden test harness
+
+### What changed
+
+- `tests/golden/test_golden.py` (27 tests) and `pytest.ini` (`pythonpath = src`, marker `golden`).
+  ```
+  .venv/Scripts/python -m pytest                  # everything, ~77 s
+  .venv/Scripts/python -m pytest -m "not golden"  # fast checks only, <1 s, no data needed
+  ```
+- `src/bam/legacy_repro.py`: `main()` split into `reproduce(run_id)` (returns the manifest) so tests can call it; protected checks now carry a `group`. No change to what is computed or compared.
+
+### Tests
+
+| Test | What it guards |
+|---|---|
+| 3 doc-drift tests (fast) | The protected table, facts, annual returns, earlier-period CAGRs and 13 cash intervals parsed from `docs/STRATEGY_RULES.md` §3 equal the runner's constants, so a doc edit can't silently diverge from what is tested |
+| Comparator test (fast) | Last-digit noise (1e-13) passes; a 1e-6 change, a changed string, a missing row or a JSON value change fail |
+| All 9 steps succeed | Signals, 6 ledgers, 2 parking studies exit 0 |
+| 15 golden-file tests | One per golden file (see A6 entry) |
+| 5 protected-number groups | 2022–26 parking (15), earlier period (4), BAM + cash facts (6), cash intervals (1), annual returns (5); counts asserted so a dropped check fails |
+| Sources unchanged | After the run, every staged input plus all of `legacy_ref/` and `tests/golden/` still match `docs/DATA_MANIFEST.md` hashes |
+| Negative control | Adds 0.01 point to Gold's CAGR in a copy of the outputs; exactly "GOLDBEES net CAGR %" must fail |
+
+### What was checked
+
+- Full suite: **27 passed** (76.6 s). Fast subset: 4 passed, 23 deselected.
+- CLI still works after the refactor: run `legacy_repro_a7_cli_check`, 15/15 golden, 31/31 protected, exit 0.
+
+### Notes
+
+- Golden tests skip (not fail) when `data/raw/legacy/` is absent, e.g. on a fresh clone, since data is not in Git.
+- pytest's default temp folder (`%TEMP%\pytest-of-hp`) was not accessible in this environment, so the negative control writes its copy to `runs/<run_id>/negative_control/` instead of `tmp_path`.
+- Each full test run creates a new `runs/pytest_golden_<time>/` folder (~116 MB, mostly the staged input copy); prune old ones by hand when needed.
+
+### What remains
+
+- A8: port into `src/bam/` module by module, with these golden tests green after each step.
+
+---
+
 ## 3 Nov 2026 — A6 one-command legacy reproduction
 
 ### What changed
