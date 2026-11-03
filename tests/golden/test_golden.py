@@ -11,6 +11,7 @@ import pandas as pd
 import pytest
 
 import bam.legacy_repro as lr
+from bam.cli import PROTECTED_EARLY_BY_VERSION
 
 
 # --- fast tests: protected numbers in the docs and in the runner agree -------------------------------
@@ -48,9 +49,12 @@ def test_protected_facts_match_runner():
     assert float(re.search(r"gross ([\d.]+)%", s)[1]) == lr.PROTECTED_CASH_FACTS["gross_cagr_pct"]
     annual = {int(y): float(v) for y, v in re.findall(r"(20\d\d)(?: YTD)? ([\d.]+)%", s.split("Annual net:")[1].split("\n")[0])}
     assert annual == lr.PROTECTED_ANNUAL
-    early = re.findall(r"(\d{4})–2020 ([\d.]+)% → ([\d.]+)%", s)
-    assert {(f"{y}-2020", "CASH_0", float(c)) for y, c, _ in early} | {(f"{y}-2020", "GOLDBEES", float(g)) for y, _, g in early} \
-        == set(lr.PROTECTED_EARLY)
+    # §3 lists the early periods twice: data v2 first, then "Legacy (v1):". Each must match its own constants.
+    v2_text, v1_text = s.split("Earlier periods", 1)[1].split("\n")[0].split("Legacy (v1):", 1)
+    for text, expected in [(v1_text, lr.PROTECTED_EARLY), (v2_text, PROTECTED_EARLY_BY_VERSION["v2"])]:
+        early = re.findall(r"(\d{4})–2020 ([\d.]+)% → ([\d.]+)%", text)
+        assert {(f"{y}-2020", "CASH_0", float(c)) for y, c, _ in early} \
+            | {(f"{y}-2020", "GOLDBEES", float(g)) for y, _, g in early} == set(expected)
 
 
 def test_protected_intervals_match_runner():

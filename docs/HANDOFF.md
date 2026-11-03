@@ -4,7 +4,48 @@ Newest entry first. Each entry: what changed, what was checked, what remains.
 
 ---
 
-## 3 Nov 2026 — B1: `bam snapshot --as-of DATE` (branch `b1-snapshot`, not merged)
+## 3 Nov 2026 — B1, C1, C2 verified and merged; `main` test fix
+
+Three cloud branches were verified on the owner's PC and merged into `main`: `b1-snapshot` (`66327a9`), `c1-readonly-allowlist` (`bda6511`) and `c2-findings-store` (`d378e2e`). They merged without conflicts and each touched only the files its task listed. The full cloud handoffs for C1 and C2 are in `docs/handoffs/C1.md` and `docs/handoffs/C2.md`; B1's is the entry below.
+
+### What changed in this merge (local session)
+
+- **Fixed a broken fast test on `main`.** Both cloud sessions reported that `tests/golden/test_golden.py::test_protected_facts_match_runner` failed on `main`. The cause was commit `902dafd`: it added the v2 early-period line to `STRATEGY_RULES.md` §3, and the test's regex then read the v2 and v1 numbers together. The test now splits the line at "Legacy (v1):" and checks the v1 part against `legacy_repro.PROTECTED_EARLY` and the v2 part against `cli.PROTECTED_EARLY_BY_VERSION["v2"]`. No protected number changed. This failure was missed when v2 was committed.
+- **Fresh clones.** `tests/conftest.py` now creates `runs/`, which `--basetemp` needs. Before this, 17 `tmp_path` tests errored in a fresh clone (cloud sessions, CI).
+- Cloud handoff files now live in `docs/handoffs/<ID>.md`.
+
+### What was checked (owner's PC, Python 3.12.10)
+
+| Check | Result |
+|---|---|
+| B1 golden acceptance, `tests/golden/test_snapshot_golden.py -s` on `b1-snapshot` | **8 passed** in 46 min: all 259 review dates match the review log in v1 and v2; non-review dates, the calendar's last session and the 2017-02-15 v2 review also match |
+| B1 unit tests, `tests/unit/test_snapshot.py` | 23 passed |
+| `bam snapshot --as-of 2026-10-15` | Matches the review log exactly (breadth 0.29564489112227804, 199 eligible) |
+| `bam snapshot --as-of 2026-10-30` | Breadth 29.90%, gate and state cash, next review null (end of the calendar) with a caveat |
+| C1 + C2 + fixed test, on the merged tree | `tests/safety` 317 passed and `tests/unit/test_findings.py` 95 passed, plus the fixed test passed (413 in all) |
+| Full suite on the merged tree, excluding the 46-minute snapshot golden file (already run above on the identical B1 code) | see the next row |
+
+### Owner decisions still open (from the cloud handoffs)
+
+- **C1:**
+  - Should `fund` be added to `RISKY_WORDS`, with `get_fund_nav` as a non-Kite exception?
+  - Case-insensitive acceptance of allowed names (`GET_LTP`): accept, or require exact case?
+  - Should `get_margins` and `get_profile` be given to the Portfolio agent only? That needs a per-agent allowlist.
+- **C2:**
+  - Snake_case agent ids: list them in ARCHITECTURE §5.1?
+  - Should the IST calendar be used for "as_of in the future"?
+  - Keep the extra rules? They are "a finding needs a running run" and "value refuses booleans, NaN and infinity".
+  - Should every rejection need a note?
+  - Should note history go in a `verifier_log` table?
+  - What format should `source_url` take?
+
+### What remains
+
+- Phase C continues in the cloud. Queue: `docs/CLOUD_TASKS.md`.
+
+---
+
+## 3 Nov 2026 — B1: `bam snapshot --as-of DATE` (branch `b1-snapshot`, merged — see entry above)
 
 Written in a cloud session **without `data/raw/legacy/`**: the golden acceptance test was written but **not run**. No rule, signal or engine code, protected number, data file or existing golden file changed; the only edited source file is `src/bam/cli.py`.
 

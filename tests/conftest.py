@@ -4,6 +4,11 @@ import pytest
 import bam.legacy_repro as lr
 
 
+def pytest_configure(config):
+    # pytest.ini's --basetemp lives in the ignored runs/ folder, which a fresh clone (cloud session, CI) lacks.
+    (lr.ROOT / "runs").mkdir(exist_ok=True)
+
+
 def _need_data():
     if not (lr.RAW / "raw_nse_prices.pkl").exists():
         pytest.skip("data/raw/legacy is not present (not in Git); see docs/DATA_MANIFEST.md")
