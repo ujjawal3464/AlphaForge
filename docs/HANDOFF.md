@@ -40,9 +40,28 @@ Cloud branch `c7-agent-sdk` (`4922637`) merged into `main` without conflicts. Fu
 - `pip install claude-agent-sdk==0.2.172` into `.venv`. It pulled in these direct dependencies: anyio==4.16.0, jsonschema==4.26.0, mcp==2.3.0, sniffio==1.3.1. They are not pinned in `requirements.txt`; only the SDK is.
 - The 4 previously skipped tests now pass: C7 tests 66 passed. The fast suite: 916 passed, 1 skipped (Windows symlink), 1 xfail (known).
 
-### Not yet done (needs the owner's go-ahead)
+### First live run (owner approved, 3 Nov 2026)
 
-- One live run (`bam agents run --snapshot-run-id snapshot_2026-10-30_check`). It uses the owner's API credits: one or two Opus calls.
+`bam agents run --snapshot-run-id snapshot_2026-10-30_check` wrote `runs/agents_2026-10-30_20261103T213459Z` and exited 0.
+
+| Item | Result |
+|---|---|
+| Run status | `completed`; the brief passed on attempt 1 |
+| Findings | 24 verified, 0 pending, 0 rejected |
+| Model | `claude-opus-5-5`; SDK 0.2.172 recorded in the manifest |
+| Usage (as reported by the SDK) | 1 call, 1 turn; 2 input, 6,189 cache-creation and 1,240 output tokens; **cost_usd 0.07432** |
+| Brief numbers | All correct against the snapshot: breadth 30% [F1]; −20 pp from the gate [F8]; strongest test 39% [F4] (close > SMA20, 39.20%); weakest 22% [F6] (close > SMA100, 21.61%); LAURUSLABS ranks 1 on both lists [F17][F18] |
+
+Gaps the gate did not catch (follow-up):
+
+1. **Sentences without numbers need no citation.** Two factual sentences have none:
+   - "BAM has been in cash since the 2026-10-15 review…"
+   - "APARINDS, LAURUSLABS, MCX, MOTHERSON and PAYTM appear in both the momentum and alpha top lists"
+
+   Both are true (findings F10 and F14), but the brief doesn't cite them.
+2. **The model wrote its own "Alert:" sentence.** It said: "Alert: these findings stop at 2026-10-30…". This isn't a BAM Tracker alert, but it looks like one.
+3. **The disclaimer appears twice in `brief.md`:** once from the model, once from the template.
+4. **Wording.** "−20 pp from the gate" would read better as "20.10 points below the gate". This needs the C5 sign/magnitude decision.
 
 ### Owner decisions open (C7)
 
