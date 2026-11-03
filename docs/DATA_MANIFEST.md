@@ -2,7 +2,7 @@
 
 Copied (never moved) on 3 Nov 2026 from `D:\Zerodha connect\bam-project` per CLAUDE.md first-session steps 2–3. Each file was copied with metadata preserved (`shutil.copy2`), then SHA-256 and byte size of source and copy were compared. The legacy folder was not modified.
 
-**Totals:** 22,261 files, 1,067,167,790 bytes; hash/size verified: 22,261; failures: 0.
+**Totals:** 22,273 files, 1,075,950,453 bytes; hash/size verified: 22,273; failures: 0. (Bootstrap copy: 22,261 files; owner-approved extras: 12 files, see below.)
 
 `data/` is not in Git, so files under `data/raw/legacy/` exist only on this machine; this manifest is the record of them. `docs/`, `legacy_ref/` and `tests/golden/` are committed.
 
@@ -18,7 +18,26 @@ No `config*.toml`, `__pycache__/` or `node_modules/` existed under the copied pa
 - `data/raw/legacy/membership/` and `data/raw/legacy/index-history/` are cloned third-party Git repositories in the legacy project; their `.git/` internals were copied as plain files and are included below.
 - Status history docs (`BAM_PROJECT_HANDOFF.md`, `REBUILD_STATUS.md`) were copied to `docs/legacy/` as the "full status history" reference listed in CLAUDE.md §10.
 
-## Summary by destination
+## Extras copied later on 3 Nov 2026 (owner-approved)
+
+Inputs read by copied legacy scripts that were not on the first-session list (see `docs/HANDOFF.md`). `build_membership.py` is copied only because `audit_price_actions.py` parses its source text; it is not run, and its own inputs (`events_draft.json`, `current200.csv`) were not copied.
+
+| Destination | Legacy source | Bytes | SHA-256 | Verified |
+|---|---|---:|---|:-:|
+| `data/raw/legacy/relevant_corporate_actions.csv` | `work/relevant_corporate_actions.csv` | 1,016,775 | `61b5fe98261f883bf14c156952606cc88c33cd72da8ffe9e974a2ebf9b8da06d` | yes |
+| `data/raw/legacy/isin_identity_map.json` | `work/isin_identity_map.json` | 13,867 | `20a65549c8b88ee86d1d120df214c8af5c2bf3853e3fae5ff33cae0d2d93c98d` | yes |
+| `data/raw/legacy/draft_parking_nav.csv` | `work/draft_parking_nav.csv` | 3,075,874 | `181d09338166f3a3f9023de780b6d2534e0703e6dad8eb7b23fed801bcedc523` | yes |
+| `data/raw/legacy/draft_parking_nav_close.csv` | `work/draft_parking_nav_close.csv` | 1,549,417 | `39afc7c8a2029728450f046c4cea279ed5bc1ba0c2b3b9a6c3f6604c5e0c0258` | yes |
+| `data/raw/legacy/draft_parking_nav_gross.csv` | `work/draft_parking_nav_gross.csv` | 3,063,948 | `2d98067e17fde600607910a791975f61b70b167501aa8e22fe96506edd60a8a6` | yes |
+| `data/raw/legacy/draft_parking_metrics.csv` | `work/draft_parking_metrics.csv` | 34,658 | `e75f5e1a1ffd0217e5b3fb710627ca11a431bd1c1e26f844c289d5869df5b66a` | yes |
+| `data/raw/legacy/draft_parking_metrics_close.csv` | `work/draft_parking_metrics_close.csv` | 5,983 | `1f5f17b2e2c95428cb7c0bc4ff42251ae1ccdcad3034e92f8cc1f12b3f11af38` | yes |
+| `data/raw/legacy/draft_parking_metrics_gross.csv` | `work/draft_parking_metrics_gross.csv` | 7,726 | `26af3df82fa0d9b1b90a32df446e17d7f3fe592c4381648f658e33904a5054cd` | yes |
+| `legacy_ref/audit_price_actions.py` | `work/audit_price_actions.py` | 2,693 | `6f761b62e353ae3f075dc530b7ca1f3c67e22473ded7b9014e84b40cb2e24d30` | yes |
+| `legacy_ref/compare_parking.py` | `work/compare_parking.py` | 6,307 | `78ef1d70ba83b6a2033e3efdba1615c90719eed2e877759b7720807387b605c0` | yes |
+| `legacy_ref/parking_robustness.py` | `work/parking_robustness.py` | 2,770 | `3375ec714ec1a718841defa85fe0bd09b374b949dee0fcb90ef5dab1961589fa` | yes |
+| `legacy_ref/build_membership.py` | `work/build_membership.py` | 2,645 | `94556786f4dce6e4b52d5064cd3dc6dfef5cffb8c9208d531df3c55009bce00e` | yes |
+
+## Summary by destination (bootstrap copy)
 
 | Destination | Category | Legacy source | Files | Bytes |
 |---|---|---|---:|---:|

@@ -4,6 +4,33 @@ Newest entry first. Each entry: what changed, what was checked, what remains.
 
 ---
 
+## 3 Nov 2026 — Extra legacy inputs copied (owner decision on A6 blocker)
+
+Owner chose to copy the missing inputs rather than rebuild them.
+
+### What changed
+
+- `data/raw/legacy/` (+8): `relevant_corporate_actions.csv`, `isin_identity_map.json`, `draft_parking_nav{,_close,_gross}.csv`, `draft_parking_metrics{,_close,_gross}.csv`.
+- `legacy_ref/` (+4): `audit_price_actions.py` (makes `relevant_corporate_actions.csv`), `compare_parking.py` (makes `draft_parking_*`), `parking_robustness.py` (rewrites `draft_parking_metrics.csv`), `build_membership.py` (its source is parsed by `audit_price_actions.py`; not run).
+- `docs/DATA_MANIFEST.md`: new "Extras" section; totals now 22,273 files.
+- `.gitattributes` already covers `legacy_ref/**`, so the new scripts are committed byte-exact.
+
+### What was checked
+
+- SHA-256 and size of all 12 copies match the source; 0 failures; no overwrite of existing files.
+- Inputs of the 4 new scripts traced: all are now in AlphaForge (`raw_nse_prices.pkl`, `corporate_actions.json`, `isin_identity_map.json`, `reconciled_etf_prices.csv`, `prices/`, `draft_nav_*` from `run_bam_ledger.py`) except `build_membership.py`'s own inputs, which are not needed because it is not run.
+- Secrets scan of the 4 new scripts: none.
+
+### Caveat
+
+- `build_membership.py` reads `current200.csv` (today's Nifty 200 list). It is kept only as reference text. Do not run it in a backtest path without checking it against hard rule 2 (no survivorship bias).
+
+### What remains
+
+- A6: a runner that points the unchanged `legacy_ref/` scripts at `data/raw/legacy/` and writes to `runs/<run_id>/` (legacy scripts resolve paths from their own folder). Then A7–A10.
+
+---
+
 ## 3 Nov 2026 — Phase A bootstrap (tasks A1–A5)
 
 Commit: `d36af39` "Phase A bootstrap: repo layout, legacy copies, docs split".
@@ -51,6 +78,6 @@ Not checked: no code was run, and no baseline number was reproduced yet.
    | `validate_research.py` | `draft_parking_nav.csv`, `draft_parking_nav_close.csv`, `draft_parking_metrics.csv`, `draft_parking_metrics_gross.csv` | `work/compare_parking.py`, then rewritten in place by `work/parking_robustness.py` (neither copied) | No |
    | `parking_early_period.py` | `bam_parking_2022.py` (reads its source text) | — | Yes, in `legacy_ref/` |
 
-   Decision needed from the owner: copy these extra files (and update DATA_MANIFEST.md), or rebuild them in `src/bam/`. Until then, AlphaForge is not fully self-contained for these two scripts.
+   Resolved the same day: the owner chose to copy them (see the entry above).
 2. **Paths.** Legacy scripts use `R = Path(__file__).parent` for inputs and outputs, and `R.parent/'outputs'` for results. Run unchanged from `legacy_ref/`, they would look for data next to themselves and write into the repo. A6 needs a runner that points them at `data/raw/legacy/` and writes to `runs/<run_id>/`, without editing `legacy_ref/`.
 3. Then A7–A10 in `docs/TASKS.md`.

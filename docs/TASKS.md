@@ -23,10 +23,11 @@ Phases moved from CLAUDE.md §9. Work one small task at a time; each ends with a
 | A3 | Copy raw source archives into `data/raw/legacy/`; verify each hash | Done 3 Nov 2026 |
 | A4 | Split CLAUDE.md into `docs/` | Done 3 Nov 2026 |
 | A5 | First commit, then first `docs/HANDOFF.md` entry | Done 3 Nov 2026 |
+| A5b | Copy extra inputs the legacy scripts read (owner-approved) | Done 3 Nov 2026 |
 
 ## Phase A — next (not started)
 
-- A6 (blocked on owner decision, see `docs/HANDOFF.md`) One-command reproduction of the legacy baseline from `legacy_ref/` scripts against AlphaForge copies of the data (no legacy-folder paths).
+- A6 One-command reproduction of the legacy baseline from `legacy_ref/` scripts against AlphaForge copies of the data (no legacy-folder paths).
 - A7 Golden test harness comparing against `tests/golden/`.
 - A8 Port into `src/bam/` module by module, golden tests green after each.
 - A9 Independent audit: Wilder RSI, OLS alpha, SMAs, membership samples, costs, dividends.
