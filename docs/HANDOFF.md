@@ -4,6 +4,63 @@ Newest entry first. Each entry: what changed, what was checked, what remains.
 
 ---
 
+## 3 Nov 2026 — B1: `bam snapshot --as-of DATE` (branch `b1-snapshot`, not merged)
+
+Written in a cloud session **without `data/raw/legacy/`**: the golden acceptance test was written but **not run**. No rule, signal or engine code, protected number, data file or existing golden file changed; the only edited source file is `src/bam/cli.py`.
+
+### What changed
+
+- New `src/bam/analytics/snapshot.py`: `build_snapshot(inputs, as_of, data_version, git_commit) -> dict`.
+  - **Point in time.** Inputs are cut with `lookahead.truncate_signal_inputs`: prices, NIFTY50 closes and entitlements ≤ as_of, membership effective ≤ as_of, and the calendar to the next session's date only. On the calendar's last day there is no next session, so the same cut is made with the calendar ending at as_of.
+  - **Frozen code reused.** `split_adjusted_closes`, `momentum_score`, `rolling_alpha`, `breadth_tests`, `review_dates`, `top_n`, `BREADTH_GATE`, `FIRST_REVIEW`, `Membership`. The formulas run on the members' columns only, a restriction A10 tested. The review assembly (eligible list, breadth mean, intersection, gate) copies `select.build_signals` line for line; the golden test compares it with the review log on every review.
+  - **Breadth components.** `breadth_tests` returns only the sum of the six tests, so `breadth_components` rebuilds them from the same expressions and constants. Every snapshot checks that they add up exactly to `breadth_tests` for every eligible member, and refuses otherwise. *Suggested later engine change (not made):* expose the six components from `bam/signals/breadth.py` so this duplicate can go.
+  - **Contents.** as_of, data_version, git commit, review-date flag; members, eligible count, members without a close; breadth, gate, distance in points, six component shares; momentum and alpha top 10 with scores; candidates; `gate_if_reviewed_today`; last review (signal and execution date, decision, target, candidates, breadth); BAM state (from the last review), plus the holdings at the close (the last review already executed, i.e. the previous one on a review date); next review date; caveats; `agents: {}`; disclaimer last.
+  - **Next review.** The first `schedule.review_dates` date after as_of whose next session is in `trading_days.txt`. Otherwise it is `null` with a caveat; holidays are never guessed. A date counts as a review only if its next session is known, so the calendar's last day (and a final 15th) stays unknown.
+  - **Refusals** (`SnapshotDateError`): not a session in the calendar, no stock closes that day, no NIFTY50 close, or no membership snapshot. A member without a close that day is listed and excluded from eligibility; no price is carried forward.
+- `src/bam/cli.py`: `bam snapshot --as-of YYYY-MM-DD [--data-version v2|v1] [--run-id NAME]`.
+  - Writes `runs/<run_id>/snapshot.json`, `SNAPSHOT.md` (ends with the disclaimer) and `manifest.json` (command, git state, Python and packages, input SHA-256s checked against `docs/DATA_MANIFEST.md`, data version, corrections file SHA-256, output hashes).
+  - Refuses an existing folder, any input hash mismatch (checked before and after computing), a bad date format and any `SnapshotDateError`, all before writing anything.
+  - It hashes only the inputs it reads: 4 files plus `prices/NIFTY50_*.json`.
+- Tests:
+  - `tests/unit/test_snapshot.py` (23, synthetic market from `tests/lookahead/_lookahead_market.py`) covers:
+    - the review log on every review
+    - components averaging to breadth, distance to the gate and ranking
+    - the gate: exactly 50%, below 50%, ineligible members, empty intersection
+    - the last and next review, holdings at the close, before the first review
+    - a null next review at the calendar's end and for an unconfirmed 15th
+    - planted future data (two seeds) leaving the JSON identical
+    - date refusals, and a member without a close
+    - the CLI: folder contents, existing folder, no-data date, changed input, argument parsing
+  - `tests/golden/test_snapshot_golden.py` (4 tests × v1/v2, golden): every one of the 259 review dates against `build_signals_from_store(data_version=…)`; 10 non-review dates against the last review; the calendar's last session; the 2017-02-15 review that v2 changes.
+
+### What was checked (cloud, Python 3.12.3, pandas 3.1.0, numpy 2.5.4)
+
+| Command | Result |
+|---|---|
+| `pytest -p no:cacheprovider tests/unit/test_snapshot.py` | **23 passed** |
+| `pytest -p no:cacheprovider -m "not golden"` | 178 passed, 1 xfailed (A10 guard gap), **1 failed, pre-existing on `main`** (below) |
+| `src/bam/cli.py snapshot --as-of 2026-10-30` without data | Refuses: inputs missing; exit 1; no folder |
+
+### Not checked, and why
+
+- `tests/golden/test_snapshot_golden.py`, and a real snapshot, because `data/raw/legacy/` is not in the repository.
+- Run time of the golden test is unmeasured. Each snapshot recomputes the formulas from 2014 for about 200 members. Expect a few seconds per snapshot, so roughly 520 snapshots may take 20–40 minutes.
+
+### Problems found (not fixed: outside this task's allowed files)
+
+1. **Fast test already failing on `main` (902dafd):** `tests/golden/test_golden.py::test_protected_facts_match_runner`. The v2 edit to `docs/STRATEGY_RULES.md` §3 puts v2 and v1 earlier-period numbers on one line. The test's regex now finds both sets and compares them with the v1-only `lr.PROTECTED_EARLY`. The numbers themselves are fine. The test (or the doc's wording) needs an owner-approved update, e.g. compare with `cli.PROTECTED_EARLY_BY_VERSION`.
+2. **`pytest.ini` basetemp on a fresh clone:** `--basetemp=runs/.pytest_tmp` fails with `FileNotFoundError` when `runs/` does not exist (it is ignored by Git). Every test that uses `tmp_path` errors, including `tests/unit/test_cli.py`. Here, `mkdir runs` fixed it. A permanent fix needs a small `pytest.ini` or conftest change.
+
+### What remains
+
+1. Owner, on the PC:
+   - the golden acceptance test (v1 and v2)
+   - one real snapshot (`--as-of 2026-10-30` exercises the end-of-calendar caveat; a mid-period date such as `2026-10-15` exercises a review date)
+2. Decide on the two problems above.
+3. B2 daily NSE refresh (extends the calendar and prices; no network in B1), then the B3 dashboard.
+
+---
+
 ## 3 Nov 2026 — A9c fix: data version v2 with the missing entitlements (owner-approved re-baseline)
 
 The owner approved fixing the 21 entitlements A9c found missing ("Yes, fix them").
