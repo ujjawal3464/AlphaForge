@@ -29,6 +29,7 @@ Frozen parameters are named constants at the top of each module. Arithmetic orde
 - Ported per-member rankings (51,923 rows) are **byte-identical** to the legacy run's `draft_signal_inputs.csv`.
 - 11 new unit tests on synthetic data: RSI seed, flat, rising, a hand-computed Wilder step and restart after a gap; momentum weights; alpha recovers a known intercept and is NaN with a gap in the window; breadth tests and eligibility; split adjustment; review dates; alphabetical ties; point-in-time membership.
 - Full suite: **40 passed** (73 s).
+- **`.gitignore` fix (commit `4e84c57`):** the unanchored `data/` rule also ignored `src/bam/data/`, so `store.py`, `corporate_actions.py` and `__init__.py` were missing from commit `0918a4d`. Rules are now `/data/` and `/runs/`. A fresh clone runs the fast tests (15 passed, 25 data-dependent skipped).
 
 ### Observations for the A9 audit (not changed; rules are frozen)
 
