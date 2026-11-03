@@ -4,6 +4,49 @@ Newest entry first. Each entry: what changed, what was checked, what remains.
 
 ---
 
+## 3 Nov 2026 — A8d: metrics and `bam run` CLI (branch `a8d-metrics-cli`, not merged)
+
+Done in a cloud session **without `data/raw/legacy/`**, so the data-dependent golden checks were written but **not run**. They must be run on the owner's PC before merging (see "What remains").
+
+### What changed
+
+- `src/bam/analytics/metrics.py`: pure functions with the same formulas and arithmetic order as `legacy_repro.check_protected` and `parking_studies`: `years_between` (days / 365.25), `cagr` ((final / 1e6) ** (1 / years) − 1), `nav_cagr`, `max_drawdown` (daily closes, running high starts at the capital, negative fraction), `cash_intervals` (entry → re-entry, `None` if open at the end), `sessions_in_cash`, `review_counts` (reviews and cash reviews executed in a window), `annual_returns` (first year from capital, last year YTD), `nav_summary`, `bam_cash_facts`. No new definitions.
+- `src/bam/cli.py`: `bam run [--run-id NAME]`. Order: validate the run id (no path separators) and refuse an existing `runs/<run_id>/` → SHA-256 of every input the ported pipeline reads (6 files + `prices/NIFTY50_*.json`) checked against `docs/DATA_MANIFEST.md`, refusing on any missing, unlisted or changed file **before computing** → signals, six ledgers, both parking studies on ported code → inputs re-hashed → writes `signals/`, `ledgers/` (NAV/trades/dividends gross and net, audit JSON, legacy file names), `parking/<study>/`, `result.json` (baseline window, summary metrics, 2016/2017/2022 ledger summaries, parking tables, review log of 259 reviews, 2022–26 cash intervals with per-choice parking returns, warnings, 31-check baseline check, definitions, disclaimer), `manifest.json` (command, git commit and dirty files, Python/platform, pandas/numpy versions, input hashes, output hashes) and `REPORT.md` ending with the disclaimer. Exit code 0 only if the baseline check passes.
+  - `protected_checks_from(...)` recomputes all 31 protected numbers through `metrics.py` from ported frames; it reuses the constants in `legacy_repro` (`PROTECTED_PARKING`, `PROTECTED_EARLY`, `PROTECTED_CASH_FACTS`, `PROTECTED_INTERVALS`, `PROTECTED_ANNUAL`).
+  - No installed `bam` command yet: run `.venv/Scripts/python src/bam/cli.py run` (Windows) or `.venv/bin/python src/bam/cli.py run`. A `pyproject.toml` entry point is blocked because `.gitignore` excludes `*.toml` (to keep Kite configs out); see "What remains".
+- Tests:
+  - `tests/unit/test_metrics.py` (12): hand-worked CAGR, 365.25-day years, legacy arithmetic order, drawdown incl. day-one loss, cash intervals (open at end, starting in cash, none, non-default index), sessions in cash, review window and NaN target, annual returns with YTD, summaries.
+  - `tests/unit/test_cli.py` (15): hash refusal (changed, missing, unlisted, no index chunks), refusal happens before any computation and leaves no folder, never overwrite, unsafe run ids, report ends with the disclaimer, and a structure smoke test of `result.json`/`REPORT.md`/folder writer fed with frames from `tests/golden/`.
+  - `tests/golden/test_metrics_on_golden_files.py` (7, **fast, no raw data**): `metrics.py` on the golden daily NAV and review files that are in Git.
+  - `tests/golden/test_port_metrics.py` (golden, needs data): the 31 protected checks from the ported fixtures; metrics equal the ported studies' `comparison.csv` floats exactly; ported 2022 ledgers vs `BAM_summary.json` incl. gross CAGR; negative control; and `bam run` end to end (folder contents, `result.json`, outputs vs golden, manifest hashes, refusal to reuse a run id).
+- No change to `legacy_ref/`, `tests/golden/` data, `docs/legacy/`, `data/`, any rule or any protected number. `conftest.py` unchanged.
+
+### What was checked (here, Linux, Python 3.12.3, pandas 3.1.0, numpy 2.5.4)
+
+| Check | Result |
+|---|---|
+| Fast suite `pytest -p no:cacheprovider -m "not golden"` | **63 passed**, 0 failed |
+| 30 of 31 protected numbers recomputed through `metrics.py` from golden files in Git (2022–26 parking table 15, earlier period 4, cash facts 5, intervals 1, annual 5) | All PASS |
+| Same on golden files: step-1 summary (net CAGR, max drawdown, final wealth, counts), yearly returns, cash periods; every 0.05%-cost row of both golden `comparison.csv` files | Equal (rel 1e-12; final wealth exact) |
+| Negative control on golden files: +0.1% on Gold's last NAV | Exactly Gold's CAGR and ending value fail |
+| `src/bam/cli.py run` with no data | Refuses, lists the missing inputs, exit 1, no `runs/` folder created; `../x` run id rejected |
+
+### Not checked, and why
+
+- **All `-m golden` tests (108 skipped here)**, including the new `test_port_metrics.py`: `data/raw/legacy/` is not in this checkout (≈1 GB, local by design). So these are unverified: the protected numbers computed from the *ported* results, gross CAGR 31.63% through `metrics.py` (no gross NAV in `tests/golden/`), and an actual `bam run` end to end (run time, memory, output files, manifest hashes on Windows paths).
+- Windows specifics of the CLI (path handling in `verify_inputs`, line endings of written JSON) were not exercised.
+
+### What remains
+
+1. Owner, on the PC: `git fetch origin && git checkout a8d-metrics-cli`, then
+   `.venv\Scripts\python -m pytest -p no:cacheprovider` (expect everything to pass, including `tests/golden/test_port_metrics.py`) and
+   `.venv\Scripts\python src\bam\cli.py run` (expect "Baseline check: PASS (31/31)"). Each creates new folders in `runs/` (`pytest_golden_*`, `pytest_bam_run_*`, `bam_run_*`).
+2. Merge to `main` only after (1) passes.
+3. `bam` console command: needs a packaging decision (e.g. allow `pyproject.toml` in `.gitignore` with `!/pyproject.toml`, which keeps other `*.toml` excluded).
+4. Then A9 audit and A10 look-ahead test.
+
+---
+
 ## 3 Nov 2026 — A8c port: parking
 
 ### What changed
