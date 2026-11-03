@@ -1,6 +1,6 @@
 # Data and run outputs (local only)
-data/
-runs/
+/data/
+/runs/
 
 # Secrets and Kite config
 *.toml
