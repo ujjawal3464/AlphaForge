@@ -5,7 +5,7 @@ Started 3 Nov 2026. Checks the ported engine (`src/bam/`) against the written ru
 | Part | Scope | Status |
 |---|---|---|
 | A9a | Formulas: momentum, OLS alpha, Wilder RSI, SMAs, breadth tests and eligibility, top-10 ranking and ties, intersection, equity gate | Done |
-| A9b | Membership samples vs NSE index notices; 201-member snapshots; effective-date timing | Pending |
+| A9b | Membership samples vs NSE index notices; 201-member snapshots; effective-date timing | Done |
 | A9c | Costs, cash dividends and split/bonus handling in the ledger | Pending |
 
 ---
@@ -54,3 +54,42 @@ Fast regression test: `tests/unit/test_audit_reference.py` (reference vs engine 
 
 - Correctness of the **inputs** (adjusted prices, membership, corporate actions): A9b and A9c.
 - Point-in-time timing (look-ahead): A10, being done in a separate cloud session.
+
+---
+
+## A9b — Nifty 200 membership vs NSE notices (done)
+
+### Method
+
+`src/bam/audit/a9_membership.py` reads every NSE index press release in `data/raw/legacy/official_notices/` (text extracted from the PDFs). For each notice with a regular "Nifty 200" section it extracts the effective date and the excluded and included symbols, maps old NSE symbols to research symbols (`original_symbol` → `symbol` in the raw price file, 47 aliases, e.g. LTI → LTM, ADANIGAS → ATGL, NIITTECH → COFORGE), and compares them with the change between consecutive snapshots in `membership_draft.csv` on **exactly** that effective date. Notices sharing one date are combined. A residual difference is accepted only if a later notice explains it and the residual equals the expected one exactly; the explanations are written in the script with their source file.
+
+Fast test: `tests/unit/test_audit_membership.py` (parser on synthetic notice text: section boundaries, page-break headers, footnote markers, names like "H.E.G. Ltd.", symbols starting with digits).
+
+### Results (run `audit_a9_membership_7`)
+
+The membership file has 39 snapshots (first 2016-01-01), so 38 changes.
+
+| Outcome | Count | Detail |
+|---|---|---|
+| Notice lists match the snapshot change exactly, same date | **34** effective dates (38 notices) | Every excluded and included symbol, nothing extra |
+| Matches after a later revocation notice | 2 | 2024-03-28: IREDA inclusion revoked, BSE included instead (`ind_prs19032024`). 2024-09-30: IDEA exclusion and CENTRALBK inclusion both revoked (`ind_prs25092024`) |
+| Announced but correctly **not** applied | 1 | 2020-03-27 changes were deferred on 23 Mar 2020 (COVID volatility) and then withdrawn (`ind_prs13052020`); a fresh review took effect 2020-06-26, which matches |
+| Snapshot change with a notice that is not a Nifty 200 section | 1 | 2024-08-30: TATAMTRDVR excluded (DVR shares cancelled, `ind_prs23082024_1`) |
+| Snapshot change **not verifiable** from the archive | 1 | 2021-09-30 (6 in, 6 out): the semi-annual notice `ind_prs23082021.pdf` is an image PDF with no text layer. Needs OCR or the NSE constituent file for that date |
+
+Unmatched mismatches: **0**. Every change happens on the notice's effective date, never earlier, so the membership has no look-ahead from announcements (announcements come 2–6 weeks before the effective date).
+
+### 201-member snapshots
+
+19 of 39 snapshots have 201 members, exactly the periods Tata Motors DVR (TATAMTRDVR) was in the index alongside TATAMOTORS: 2016-04-01 to 2020-06-25 (excluded 2020-06-26) and 2023-09-29 to 2024-08-29 (excluded 2024-08-30). NSE counts companies, not share classes: the 22 Feb 2016 notice says the Nifty 100 "shall have 101 securities" on account of the DVR inclusion. **201 is correct, not a data error.**
+
+### Demerger dummies
+
+Four notices (`ind_prs19052025`, `ind_prs28112025`, `ind_prs20022026_1`, `ind_prs23042026`) add a temporary dummy entry at zero price for a demerged company (ABLBL, Kwality Wall's, Vedanta's demerged units) and remove it after listing. The membership file does not include these; this matches the rule's "regular" membership, since a dummy cannot be priced or traded. A later regular inclusion (e.g. VAML on 2026-09-30) does appear and matches its notice.
+
+### Findings
+
+1. **The reconstructed membership matches the NSE notices** on every change that can be checked (36 of 38), with the right effective dates, alias mapping, revocations and the 2020 deferral.
+2. 201-member snapshots are correct (DVR share class).
+3. Open: 2021-09-30 cannot be checked from the archive. Low risk (the snapshots on either side match their notices), but worth confirming with OCR or NSE's historical constituent list. No engine or rule change is needed.
+4. The first snapshot (2016-01-01) is the starting list and has no notice to compare with.

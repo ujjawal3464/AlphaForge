@@ -36,6 +36,6 @@ Phases moved from CLAUDE.md §9. Work one small task at a time; each ends with a
   - A8d metrics and summaries (CAGR, drawdown, intervals, annual returns) vs protected numbers; `bam run` CLI — done 3 Nov 2026 (written on branch `a8d-metrics-cli`; verified on the owner's PC: 172 tests pass, `bam run` baseline check 31/31; merged into `main`)
 - A9 Independent audit: Wilder RSI, OLS alpha, SMAs, membership samples, costs, dividends. Report: `docs/AUDIT_A9.md`.
   - A9a signal formulas vs independent reference code — done 3 Nov 2026 (0 mismatches in 259 reviews)
-  - A9b membership samples vs NSE notices; 201-member snapshots; effective-date timing
+  - A9b membership samples vs NSE notices; 201-member snapshots; effective-date timing — done 3 Nov 2026 (36 of 38 changes match their notices on the exact date; 0 mismatches; 2021-09-30 not verifiable, image-only PDF)
   - A9c costs, dividends, splits/bonuses in the ledger
 - A10 Look-ahead test.

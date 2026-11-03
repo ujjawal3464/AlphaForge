@@ -4,6 +4,28 @@ Newest entry first. Each entry: what changed, what was checked, what remains.
 
 ---
 
+## 3 Nov 2026 — A9b audit: Nifty 200 membership vs NSE notices
+
+### What changed
+
+- `src/bam/audit/a9_membership.py`: parses the Nifty 200 section of every NSE press release in the archive, maps old symbols to research symbols, and compares with the snapshot changes in `membership_draft.csv` on the exact effective date; writes `runs/<run_id>/a9_membership.json`. Three residuals explained by later notices (revocations, the 2020 deferral) are written in the script with their source and accepted only if they match exactly. Takes a few seconds.
+- `tests/unit/test_audit_membership.py` (3 fast tests): parser on synthetic notice text.
+- `docs/AUDIT_A9.md`: A9b section.
+
+### What was checked
+
+- Run `audit_a9_membership_7`: 38 notices with a Nifty 200 section; 34 effective dates match exactly, 3 match after the later notice is applied; 2 snapshot changes have no Nifty 200 section (2024-08-30 DVR exclusion, confirmed in its notice; 2021-09-30, notice is an image PDF, **not verified**). 0 unexplained mismatches.
+- The 19 snapshots with 201 members are the TATAMTRDVR periods; confirmed by the 2016 notice.
+- Unit suite: 60 passed. No engine, rule or protected number changed.
+
+### What remains
+
+- 2021-09-30 membership change: confirm with OCR of `ind_prs23082021.pdf` or NSE's constituent list (owner's choice; non-blocking).
+- A9c costs, dividends, splits/bonuses.
+- A10 in the cloud on branch `a10-lookahead`.
+
+---
+
 ## 3 Nov 2026 — A9a audit: signal formulas
 
 ### What changed
