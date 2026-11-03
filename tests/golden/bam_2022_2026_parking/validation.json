@@ -1,0 +1,305 @@
+{
+  "passed_checks": 55,
+  "errors": [],
+  "checks": [
+    {
+      "cohort": "2022_full_with_disclosed_fallback",
+      "fill": "open",
+      "choice": "CASH_0",
+      "etf_cost_per_side": 0.0005,
+      "check": "Cash reproduces baseline exactly"
+    },
+    {
+      "cohort": "2022_full_with_disclosed_fallback",
+      "fill": "open",
+      "choice": "CASH_0",
+      "etf_cost_per_side": 0.001,
+      "check": "Cash reproduces baseline exactly"
+    },
+    {
+      "cohort": "2022_full_with_disclosed_fallback",
+      "fill": "open",
+      "choice": "CASH_0",
+      "etf_cost_per_side": 0.002,
+      "check": "Cash reproduces baseline exactly"
+    },
+    {
+      "cohort": "2022_full_with_disclosed_fallback",
+      "fill": "close",
+      "choice": "CASH_0",
+      "etf_cost_per_side": 0.0005,
+      "check": "Cash reproduces baseline exactly"
+    },
+    {
+      "cohort": "2022_common_metals_and_gilts",
+      "fill": "open",
+      "choice": "CASH_0",
+      "etf_cost_per_side": 0.0005,
+      "check": "Cash reproduces baseline exactly"
+    },
+    {
+      "cohort": "2022_common_metals_and_gilts",
+      "fill": "open",
+      "choice": "CASH_0",
+      "etf_cost_per_side": 0.001,
+      "check": "Cash reproduces baseline exactly"
+    },
+    {
+      "cohort": "2022_common_metals_and_gilts",
+      "fill": "open",
+      "choice": "CASH_0",
+      "etf_cost_per_side": 0.002,
+      "check": "Cash reproduces baseline exactly"
+    },
+    {
+      "cohort": "2022_common_metals_and_gilts",
+      "fill": "close",
+      "choice": "CASH_0",
+      "etf_cost_per_side": 0.0005,
+      "check": "Cash reproduces baseline exactly"
+    },
+    {
+      "cohort": "2024_all_assets_available",
+      "fill": "open",
+      "choice": "CASH_0",
+      "etf_cost_per_side": 0.0005,
+      "check": "Cash reproduces baseline exactly"
+    },
+    {
+      "cohort": "2024_all_assets_available",
+      "fill": "open",
+      "choice": "CASH_0",
+      "etf_cost_per_side": 0.001,
+      "check": "Cash reproduces baseline exactly"
+    },
+    {
+      "cohort": "2024_all_assets_available",
+      "fill": "open",
+      "choice": "CASH_0",
+      "etf_cost_per_side": 0.002,
+      "check": "Cash reproduces baseline exactly"
+    },
+    {
+      "cohort": "2024_all_assets_available",
+      "fill": "close",
+      "choice": "CASH_0",
+      "etf_cost_per_side": 0.0005,
+      "check": "Cash reproduces baseline exactly"
+    },
+    {
+      "cohort": "2022_common_metals_and_gilts",
+      "choice": "CASH_0",
+      "check": "Higher costs do not improve wealth"
+    },
+    {
+      "cohort": "2022_common_metals_and_gilts",
+      "choice": "GILT5YBEES",
+      "check": "Higher costs do not improve wealth"
+    },
+    {
+      "cohort": "2022_common_metals_and_gilts",
+      "choice": "GILT5YBEES+LTGILTBEES",
+      "check": "Higher costs do not improve wealth"
+    },
+    {
+      "cohort": "2022_common_metals_and_gilts",
+      "choice": "GOLDBEES",
+      "check": "Higher costs do not improve wealth"
+    },
+    {
+      "cohort": "2022_common_metals_and_gilts",
+      "choice": "GOLDBEES+GILT5YBEES",
+      "check": "Higher costs do not improve wealth"
+    },
+    {
+      "cohort": "2022_common_metals_and_gilts",
+      "choice": "GOLDBEES+LTGILTBEES",
+      "check": "Higher costs do not improve wealth"
+    },
+    {
+      "cohort": "2022_common_metals_and_gilts",
+      "choice": "GOLDBEES+SILVERBEES",
+      "check": "Higher costs do not improve wealth"
+    },
+    {
+      "cohort": "2022_common_metals_and_gilts",
+      "choice": "LTGILTBEES",
+      "check": "Higher costs do not improve wealth"
+    },
+    {
+      "cohort": "2022_common_metals_and_gilts",
+      "choice": "SILVERBEES",
+      "check": "Higher costs do not improve wealth"
+    },
+    {
+      "cohort": "2022_common_metals_and_gilts",
+      "choice": "SILVERBEES+GILT5YBEES",
+      "check": "Higher costs do not improve wealth"
+    },
+    {
+      "cohort": "2022_common_metals_and_gilts",
+      "choice": "SILVERBEES+LTGILTBEES",
+      "check": "Higher costs do not improve wealth"
+    },
+    {
+      "cohort": "2022_full_with_disclosed_fallback",
+      "choice": "CASH_0",
+      "check": "Higher costs do not improve wealth"
+    },
+    {
+      "cohort": "2022_full_with_disclosed_fallback",
+      "choice": "GILT5YBEES",
+      "check": "Higher costs do not improve wealth"
+    },
+    {
+      "cohort": "2022_full_with_disclosed_fallback",
+      "choice": "GILT5YBEES+LIQUIDCASE",
+      "check": "Higher costs do not improve wealth"
+    },
+    {
+      "cohort": "2022_full_with_disclosed_fallback",
+      "choice": "GILT5YBEES+LTGILTBEES",
+      "check": "Higher costs do not improve wealth"
+    },
+    {
+      "cohort": "2022_full_with_disclosed_fallback",
+      "choice": "GOLDBEES",
+      "check": "Higher costs do not improve wealth"
+    },
+    {
+      "cohort": "2022_full_with_disclosed_fallback",
+      "choice": "GOLDBEES+GILT5YBEES",
+      "check": "Higher costs do not improve wealth"
+    },
+    {
+      "cohort": "2022_full_with_disclosed_fallback",
+      "choice": "GOLDBEES+LIQUIDCASE",
+      "check": "Higher costs do not improve wealth"
+    },
+    {
+      "cohort": "2022_full_with_disclosed_fallback",
+      "choice": "GOLDBEES+LTGILTBEES",
+      "check": "Higher costs do not improve wealth"
+    },
+    {
+      "cohort": "2022_full_with_disclosed_fallback",
+      "choice": "GOLDBEES+SILVERBEES",
+      "check": "Higher costs do not improve wealth"
+    },
+    {
+      "cohort": "2022_full_with_disclosed_fallback",
+      "choice": "LIQUIDCASE",
+      "check": "Higher costs do not improve wealth"
+    },
+    {
+      "cohort": "2022_full_with_disclosed_fallback",
+      "choice": "LTGILTBEES",
+      "check": "Higher costs do not improve wealth"
+    },
+    {
+      "cohort": "2022_full_with_disclosed_fallback",
+      "choice": "LTGILTBEES+LIQUIDCASE",
+      "check": "Higher costs do not improve wealth"
+    },
+    {
+      "cohort": "2022_full_with_disclosed_fallback",
+      "choice": "SILVERBEES",
+      "check": "Higher costs do not improve wealth"
+    },
+    {
+      "cohort": "2022_full_with_disclosed_fallback",
+      "choice": "SILVERBEES+GILT5YBEES",
+      "check": "Higher costs do not improve wealth"
+    },
+    {
+      "cohort": "2022_full_with_disclosed_fallback",
+      "choice": "SILVERBEES+LIQUIDCASE",
+      "check": "Higher costs do not improve wealth"
+    },
+    {
+      "cohort": "2022_full_with_disclosed_fallback",
+      "choice": "SILVERBEES+LTGILTBEES",
+      "check": "Higher costs do not improve wealth"
+    },
+    {
+      "cohort": "2024_all_assets_available",
+      "choice": "CASH_0",
+      "check": "Higher costs do not improve wealth"
+    },
+    {
+      "cohort": "2024_all_assets_available",
+      "choice": "GILT5YBEES",
+      "check": "Higher costs do not improve wealth"
+    },
+    {
+      "cohort": "2024_all_assets_available",
+      "choice": "GILT5YBEES+LIQUIDCASE",
+      "check": "Higher costs do not improve wealth"
+    },
+    {
+      "cohort": "2024_all_assets_available",
+      "choice": "GILT5YBEES+LTGILTBEES",
+      "check": "Higher costs do not improve wealth"
+    },
+    {
+      "cohort": "2024_all_assets_available",
+      "choice": "GOLDBEES",
+      "check": "Higher costs do not improve wealth"
+    },
+    {
+      "cohort": "2024_all_assets_available",
+      "choice": "GOLDBEES+GILT5YBEES",
+      "check": "Higher costs do not improve wealth"
+    },
+    {
+      "cohort": "2024_all_assets_available",
+      "choice": "GOLDBEES+LIQUIDCASE",
+      "check": "Higher costs do not improve wealth"
+    },
+    {
+      "cohort": "2024_all_assets_available",
+      "choice": "GOLDBEES+LTGILTBEES",
+      "check": "Higher costs do not improve wealth"
+    },
+    {
+      "cohort": "2024_all_assets_available",
+      "choice": "GOLDBEES+SILVERBEES",
+      "check": "Higher costs do not improve wealth"
+    },
+    {
+      "cohort": "2024_all_assets_available",
+      "choice": "LIQUIDCASE",
+      "check": "Higher costs do not improve wealth"
+    },
+    {
+      "cohort": "2024_all_assets_available",
+      "choice": "LTGILTBEES",
+      "check": "Higher costs do not improve wealth"
+    },
+    {
+      "cohort": "2024_all_assets_available",
+      "choice": "LTGILTBEES+LIQUIDCASE",
+      "check": "Higher costs do not improve wealth"
+    },
+    {
+      "cohort": "2024_all_assets_available",
+      "choice": "SILVERBEES",
+      "check": "Higher costs do not improve wealth"
+    },
+    {
+      "cohort": "2024_all_assets_available",
+      "choice": "SILVERBEES+GILT5YBEES",
+      "check": "Higher costs do not improve wealth"
+    },
+    {
+      "cohort": "2024_all_assets_available",
+      "choice": "SILVERBEES+LIQUIDCASE",
+      "check": "Higher costs do not improve wealth"
+    },
+    {
+      "cohort": "2024_all_assets_available",
+      "choice": "SILVERBEES+LTGILTBEES",
+      "check": "Higher costs do not improve wealth"
+    }
+  ]
+}

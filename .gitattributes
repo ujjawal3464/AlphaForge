@@ -1,0 +1,5 @@
+# Copied legacy files must stay byte-identical to their SHA-256 in docs/DATA_MANIFEST.md
+tests/golden/** -text
+legacy_ref/** -text
+docs/FROZEN_RESEARCH_RULES.md -text
+docs/legacy/** -text

@@ -1,0 +1,131 @@
+{
+  "passed_checks": 12,
+  "checks": [
+    "Cash matches {'period': '2016-2020', 'choice': 'CASH_0', 'fill': 'open', 'etf_cost_per_side': 0.0005}",
+    "Cash matches {'period': '2016-2020', 'choice': 'CASH_0', 'fill': 'open', 'etf_cost_per_side': 0.001}",
+    "Cash matches {'period': '2016-2020', 'choice': 'CASH_0', 'fill': 'open', 'etf_cost_per_side': 0.002}",
+    "Cash matches {'period': '2016-2020', 'choice': 'CASH_0', 'fill': 'close', 'etf_cost_per_side': 0.0005}",
+    "Cash matches {'period': '2017-2020', 'choice': 'CASH_0', 'fill': 'open', 'etf_cost_per_side': 0.0005}",
+    "Cash matches {'period': '2017-2020', 'choice': 'CASH_0', 'fill': 'open', 'etf_cost_per_side': 0.001}",
+    "Cash matches {'period': '2017-2020', 'choice': 'CASH_0', 'fill': 'open', 'etf_cost_per_side': 0.002}",
+    "Cash matches {'period': '2017-2020', 'choice': 'CASH_0', 'fill': 'close', 'etf_cost_per_side': 0.0005}",
+    "Cost monotonic ('2016-2020', 'CASH_0')",
+    "Cost monotonic ('2016-2020', 'GOLDBEES')",
+    "Cost monotonic ('2017-2020', 'CASH_0')",
+    "Cost monotonic ('2017-2020', 'GOLDBEES')"
+  ],
+  "unavailable_comparisons": [
+    {
+      "period": "2016-2020",
+      "choice": "LTGILTBEES",
+      "fill": "open",
+      "etf_cost_per_side": 0.0005,
+      "error": "LTGILTBEES: missing open on 2017-01-16"
+    },
+    {
+      "period": "2016-2020",
+      "choice": "GOLDBEES+LTGILTBEES",
+      "fill": "open",
+      "etf_cost_per_side": 0.0005,
+      "error": "LTGILTBEES: missing open on 2017-01-16"
+    },
+    {
+      "period": "2016-2020",
+      "choice": "LTGILTBEES",
+      "fill": "open",
+      "etf_cost_per_side": 0.001,
+      "error": "LTGILTBEES: missing open on 2017-01-16"
+    },
+    {
+      "period": "2016-2020",
+      "choice": "GOLDBEES+LTGILTBEES",
+      "fill": "open",
+      "etf_cost_per_side": 0.001,
+      "error": "LTGILTBEES: missing open on 2017-01-16"
+    },
+    {
+      "period": "2016-2020",
+      "choice": "LTGILTBEES",
+      "fill": "open",
+      "etf_cost_per_side": 0.002,
+      "error": "LTGILTBEES: missing open on 2017-01-16"
+    },
+    {
+      "period": "2016-2020",
+      "choice": "GOLDBEES+LTGILTBEES",
+      "fill": "open",
+      "etf_cost_per_side": 0.002,
+      "error": "LTGILTBEES: missing open on 2017-01-16"
+    },
+    {
+      "period": "2016-2020",
+      "choice": "LTGILTBEES",
+      "fill": "close",
+      "etf_cost_per_side": 0.0005,
+      "error": "LTGILTBEES: missing close on 2017-01-16"
+    },
+    {
+      "period": "2016-2020",
+      "choice": "GOLDBEES+LTGILTBEES",
+      "fill": "close",
+      "etf_cost_per_side": 0.0005,
+      "error": "LTGILTBEES: missing close on 2017-01-16"
+    },
+    {
+      "period": "2017-2020",
+      "choice": "LTGILTBEES",
+      "fill": "open",
+      "etf_cost_per_side": 0.0005,
+      "error": "LTGILTBEES: missing open on 2017-01-16"
+    },
+    {
+      "period": "2017-2020",
+      "choice": "GOLDBEES+LTGILTBEES",
+      "fill": "open",
+      "etf_cost_per_side": 0.0005,
+      "error": "LTGILTBEES: missing open on 2017-01-16"
+    },
+    {
+      "period": "2017-2020",
+      "choice": "LTGILTBEES",
+      "fill": "open",
+      "etf_cost_per_side": 0.001,
+      "error": "LTGILTBEES: missing open on 2017-01-16"
+    },
+    {
+      "period": "2017-2020",
+      "choice": "GOLDBEES+LTGILTBEES",
+      "fill": "open",
+      "etf_cost_per_side": 0.001,
+      "error": "LTGILTBEES: missing open on 2017-01-16"
+    },
+    {
+      "period": "2017-2020",
+      "choice": "LTGILTBEES",
+      "fill": "open",
+      "etf_cost_per_side": 0.002,
+      "error": "LTGILTBEES: missing open on 2017-01-16"
+    },
+    {
+      "period": "2017-2020",
+      "choice": "GOLDBEES+LTGILTBEES",
+      "fill": "open",
+      "etf_cost_per_side": 0.002,
+      "error": "LTGILTBEES: missing open on 2017-01-16"
+    },
+    {
+      "period": "2017-2020",
+      "choice": "LTGILTBEES",
+      "fill": "close",
+      "etf_cost_per_side": 0.0005,
+      "error": "LTGILTBEES: missing close on 2017-01-16"
+    },
+    {
+      "period": "2017-2020",
+      "choice": "GOLDBEES+LTGILTBEES",
+      "fill": "close",
+      "etf_cost_per_side": 0.0005,
+      "error": "LTGILTBEES: missing close on 2017-01-16"
+    }
+  ]
+}

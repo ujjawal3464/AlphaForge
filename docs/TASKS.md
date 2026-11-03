@@ -1,0 +1,33 @@
+# Tasks
+
+Phases moved from CLAUDE.md §9. Work one small task at a time; each ends with a Git commit and a `docs/HANDOFF.md` entry.
+
+## Phases
+
+| Phase | Work | Done when |
+|---|---|---|
+| **A. Foundation and engine** | Git init and `.gitignore`; docs split from CLAUDE.md; copy only the needed legacy scripts, frozen rules and data; one-command reproduction; port into `src/bam/`; independent audit (Wilder RSI, OLS alpha, SMAs, membership samples, costs, dividends); look-ahead test | Golden tests reproduce `STRATEGY_RULES.md` §3 exactly |
+| **B. Daily snapshot** | Daily NSE refresh, `bam snapshot`, `snapshot.json`, first artifact dashboard (BAM status) | Snapshot for a past date matches the backtest review log |
+| **C. Agent framework** | Agent SDK setup, `bam-data` MCP, findings store, Orchestrator, BAM Tracker, Verifier, read-only allowlist test, token logging, scheduled run | One full daily run end to end; Verifier passes |
+| **D. Specialists** | Portfolio → Fixed income → News → Fundamentals → Macro, one at a time | Each produces sourced findings for a week without failures |
+| **E. Research realism** | Settlement (T+1, 80%→100% credit), real charges (STT, stamp duty, exchange, SEBI, GST, DP), whole shares, capacity, slippage | Results with and without each effect, explained |
+| **F. New parking assets** | T-bills (RBI auction history), debt funds (AMFI NAVs), fixed deposits (historical rates if available) | Added to parking comparison over common histories |
+| **G. Dashboard v2** | Backtest pages (overview, cash intervals, runs); later a local web app | Dashboard numbers match reports |
+
+## Phase A — first session (bootstrapping from legacy)
+
+| # | Task | Status |
+|---|---|---|
+| A1 | `git init`; `.gitignore`; create folder layout | Done 3 Nov 2026 |
+| A2 | Copy frozen rules → `docs/`, scripts → `legacy_ref/`, key data → `data/raw/legacy/`, golden outputs → `tests/golden/`; record in `docs/DATA_MANIFEST.md` | Done 3 Nov 2026 |
+| A3 | Copy raw source archives into `data/raw/legacy/`; verify each hash | Done 3 Nov 2026 |
+| A4 | Split CLAUDE.md into `docs/` | Done 3 Nov 2026 |
+| A5 | First commit, then first `docs/HANDOFF.md` entry | Commit done; HANDOFF pending owner review |
+
+## Phase A — next (not started)
+
+- A6 One-command reproduction of the legacy baseline from `legacy_ref/` scripts against AlphaForge copies of the data (no legacy-folder paths).
+- A7 Golden test harness comparing against `tests/golden/`.
+- A8 Port into `src/bam/` module by module, golden tests green after each.
+- A9 Independent audit: Wilder RSI, OLS alpha, SMAs, membership samples, costs, dividends.
+- A10 Look-ahead test.
