@@ -1,6 +1,7 @@
 """AlphaForge command line.
 
     bam run [--run-id NAME] [--data-version v2|v1]
+    bam snapshot --as-of YYYY-MM-DD [--data-version v2|v1] [--run-id NAME]
 
 Runs the ported BAM pipeline (signals -> six ledgers -> both parking studies -> metrics) on the
 hash-checked inputs in ``data/raw/legacy/`` and writes a new ``runs/<run_id>/`` folder:
@@ -14,6 +15,10 @@ hash-checked inputs in ``data/raw/legacy/`` and writes a new ``runs/<run_id>/`` 
 
 Refuses to run if the run folder already exists or if any input's SHA-256 differs from
 docs/DATA_MANIFEST.md. Nothing in data/raw/, legacy_ref/ or tests/golden/ is written.
+
+``bam snapshot`` writes runs/<run_id>/snapshot.json, SNAPSHOT.md and manifest.json: BAM's state at the close of
+one date, built only from data dated on or before it (bam.analytics.snapshot). Same refusals as ``bam run``, and
+it refuses a date that is not a session or has no closes in the data.
 
 Data versions: v2 (default) applies the reviewed entitlement corrections in
 src/bam/data/corrections/entitlements_v2.csv and checks the v2 baseline; v1 uses the legacy inputs unchanged and
@@ -389,6 +394,90 @@ def run(run_id: str, root: Path = lr.ROOT, raw_dir: Path = lr.RAW, argv: list[st
     return run_dir
 
 
+# --- snapshot -----------------------------------------------------------------------------------------
+
+SNAPSHOT_INPUT_FILES = ["raw_nse_prices.pkl", "trading_days.txt", "parsed_entitlements.csv", "membership_draft.csv"]
+
+
+def snapshot_input_paths(raw_dir: Path = lr.RAW) -> list[Path]:
+    """The inputs ``bam snapshot`` reads (bam.analytics.lookahead.load_signal_inputs)."""
+    return [raw_dir / f for f in SNAPSHOT_INPUT_FILES] + sorted(raw_dir.glob(INDEX_GLOB))
+
+
+def load_snapshot_inputs(raw_dir: Path, data_version: str):
+    from bam.analytics.lookahead import load_signal_inputs
+    return load_signal_inputs(raw_dir, data_version)
+
+
+def build_snapshot_report(snap: dict, manifest: dict) -> str:
+    b, u = snap["breadth"], snap["universe"]
+    pct = lambda x: "n/a" if x is None else f"{x * 100:.2f}%"  # noqa: E731
+    lr_ = snap["last_review"]
+    lines = [f"# BAM snapshot at the close of {snap['as_of']}", "",
+             f"Run `{manifest['run_id']}`; git `{(snap['git_commit'] or '')[:7]}`"
+             f"{' (dirty)' if manifest['git']['dirty_files'] else ''}; data version {snap['data_version']}; "
+             f"{len(manifest['inputs'])} inputs, all SHA-256 matched docs/DATA_MANIFEST.md.", "",
+             f"- Members {u['members']}, breadth-eligible {u['breadth_eligible']}",
+             f"- Breadth {pct(b['value'])} (gate {pct(b['gate'])}; distance "
+             f"{'n/a' if b['distance_to_gate_pp'] is None else format(b['distance_to_gate_pp'], '+.2f') + ' pp'})",
+             f"- Candidates (momentum top 10 and alpha top 10): {', '.join(snap['candidates']) or 'none'}",
+             f"- Gate if reviewed today: {snap['gate_if_reviewed_today']}"
+             f"{'' if snap['is_review_date'] else ' (not a review date)' if snap['is_review_date'] is False else ' (review status unknown)'}",
+             f"- Last review: " + (f"{lr_['signal_date']} -> {lr_['decision']}"
+                                   f"{' (' + ', '.join(lr_['target']) + ')' if lr_['target'] else ''}" if lr_ else "none"),
+             f"- BAM state: {snap['bam_state']['state'] or 'n/a'}; next review: {snap['next_review_date'] or 'unknown'}",
+             "", "## Breadth components (share of eligible members passing)", "", "| Test | Share |", "|---|---:|"]
+    lines += [f"| {k} | {pct(v)} |" for k, v in b["components"].items()]
+    lines += ["", "## Momentum top 10", "", "| # | Symbol | Score |", "|---:|---|---:|"]
+    lines += [f"| {r['rank']} | {r['symbol']} | {r['score']:.4f} |" for r in snap["momentum_top10"]]
+    lines += ["", "## Alpha top 10 (daily OLS intercept)", "", "| # | Symbol | Alpha |", "|---:|---|---:|"]
+    lines += [f"| {r['rank']} | {r['symbol']} | {r['score']:.6f} |" for r in snap["alpha_top10"]]
+    lines += ["", "## Caveats", ""] + [f"- {c}" for c in snap["caveats"]] + ["", DISCLAIMER, ""]
+    return "\n".join(lines)
+
+
+def snapshot(run_id: str, as_of: str, root: Path = lr.ROOT, raw_dir: Path = lr.RAW, data_version: str = "v2",
+             argv: list[str] | None = None) -> Path:
+    """Write runs/<run_id>/{snapshot.json, SNAPSHOT.md, manifest.json}; refuses before writing anything if the
+    folder exists, an input hash differs from docs/DATA_MANIFEST.md, or the date cannot be snapshotted."""
+    from bam.analytics.snapshot import SnapshotDateError, build_snapshot
+
+    started = datetime.now().isoformat(timespec="seconds")
+    run_dir = new_run_dir(run_id, root / "runs")
+    inputs = verify_inputs(snapshot_input_paths(raw_dir), lr.manifest_hashes(), root)
+    git = lr.git_state()
+    try:
+        snap = build_snapshot(load_snapshot_inputs(raw_dir, data_version), as_of, data_version, git["commit"])
+    except SnapshotDateError as e:
+        raise SystemExit(f"Refusing to snapshot: {e}")
+    if verify_inputs(snapshot_input_paths(raw_dir), lr.manifest_hashes(), root) != inputs:
+        raise InputHashError("inputs changed during the snapshot; nothing written")
+    run_dir.mkdir(parents=True, exist_ok=False)
+    (run_dir / "snapshot.json").write_text(json.dumps(snap, indent=2, default=_json_default, allow_nan=False),
+                                           encoding="utf-8")
+    manifest = {
+        "run_id": run_id, "command": "bam " + " ".join(argv or ["snapshot", "--as-of", str(as_of)]),
+        "kind": "bam snapshot", "as_of": snap["as_of"], "started": started,
+        "finished": datetime.now().isoformat(timespec="seconds"), "git": git, "python": sys.version.split()[0],
+        "platform": platform.platform(), "packages": {"pandas": pd.__version__, "numpy": np.__version__},
+        "inputs": inputs, "inputs_checked_against": "docs/DATA_MANIFEST.md", "data_version": data_version,
+        "corrections": ([{"path": store.ENTITLEMENT_CORRECTIONS.relative_to(lr.ROOT).as_posix(),
+                          "sha256": lr.sha256(store.ENTITLEMENT_CORRECTIONS)}] if data_version == "v2" else []),
+    }
+    (run_dir / "SNAPSHOT.md").write_text(build_snapshot_report(snap, manifest), encoding="utf-8")
+    manifest["outputs"] = [{"path": p.name, "sha256": lr.sha256(p)} for p in sorted(run_dir.iterdir()) if p.is_file()]
+    manifest["disclaimer"] = DISCLAIMER
+    (run_dir / "manifest.json").write_text(json.dumps(manifest, indent=2, default=_json_default), encoding="utf-8")
+    return run_dir
+
+
+def _date_arg(s: str) -> str:
+    try:
+        return datetime.strptime(s, "%Y-%m-%d").strftime("%Y-%m-%d")
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"expected YYYY-MM-DD, got {s!r}")
+
+
 def main(argv: list[str] | None = None) -> int:
     argv = list(sys.argv[1:] if argv is None else argv)
     ap = argparse.ArgumentParser(prog="bam", description="AlphaForge BAM research engine (research only).")
@@ -397,7 +486,22 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--run-id", default=None, help="folder name under runs/ (default bam_run_<time>)")
     r.add_argument("--data-version", choices=store.DATA_VERSIONS, default=store.DATA_VERSION,
                    help="v2 (default): legacy inputs + A9c corrections; v1: legacy inputs, reproduces the legacy baseline")
+    sn = sub.add_parser("snapshot", help="BAM state at the close of one date, into a new runs/<run_id>/ folder")
+    sn.add_argument("--as-of", required=True, type=_date_arg, help="YYYY-MM-DD, a session with closes in the data")
+    sn.add_argument("--data-version", choices=store.DATA_VERSIONS, default=store.DATA_VERSION,
+                    help="v2 (default): legacy inputs + A9c corrections; v1: legacy inputs")
+    sn.add_argument("--run-id", default=None, help="folder name under runs/ (default snapshot_<date>_<time>)")
     args = ap.parse_args(argv)
+    if args.command == "snapshot":
+        run_id = args.run_id or lr.default_run_id(f"snapshot_{args.as_of}")
+        out = snapshot(run_id, args.as_of, data_version=args.data_version, argv=argv)
+        snap = json.loads((out / "snapshot.json").read_text(encoding="utf-8"))
+        print(f"Wrote {out}")
+        print(f"{snap['as_of']}: breadth {snap['breadth']['value']}, gate if reviewed today "
+              f"{snap['gate_if_reviewed_today']}, BAM state {snap['bam_state']['state']}, "
+              f"next review {snap['next_review_date']}")
+        print(DISCLAIMER)
+        return 0
     if args.command == "run":
         run_id = args.run_id or lr.default_run_id("bam_run")
         out = run(run_id, argv=argv, data_version=args.data_version)

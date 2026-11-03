@@ -27,7 +27,7 @@ Phases moved from CLAUDE.md §9. Work one small task at a time; each ends with a
 | A6 | One-command reproduction: `src/bam/legacy_repro.py` | Done 3 Nov 2026; 15/15 golden, 31/31 protected (after owner-approved 35.28%→35.27% rounding fix) |
 | A7 | Golden test harness: `tests/golden/test_golden.py`, `pytest.ini` | Done 3 Nov 2026; 27 tests pass |
 
-## Phase A — next (not started)
+## Phase A — A8 to A10 (done)
 
 - A8 Port into `src/bam/` module by module, golden tests green after each:
   - A8a data loaders, membership, signals — done 3 Nov 2026 (byte-identical signals and rankings; 40 tests pass)
@@ -40,3 +40,11 @@ Phases moved from CLAUDE.md §9. Work one small task at a time; each ends with a
   - A9c costs, dividends, splits/bonuses in the ledger; symbol identity — done 3 Nov 2026 (ledger and parking arithmetic exact; 21 entitlements missing from the input, none on a held stock, 2016/17 CAGR +0.05 pt, 2022–26 unchanged; demergers unadjusted in signals, sensitivity −0.5 to −0.9 pt; owner decisions open)
   - A9c fix: data version v2 with the 21 entitlement corrections; `bam run` defaults to v2; early-period baseline re-set — done 3 Nov 2026 (v2 31/31; 2022–26 unchanged)
 - A10 Look-ahead test — done 3 Nov 2026 (written in a cloud session on branch `a10-lookahead`; verified on the owner's PC: real-data look-ahead tests 125 passed, 1 strict xfail (close-fill parking guard gap); full suite 304 passed; merged into `main`). Report: `docs/A10_LOOKAHEAD.md`
+
+## Phase B — daily snapshot
+
+| # | Task | Status |
+|---|---|---|
+| B1 | `bam snapshot --as-of DATE`: `src/bam/analytics/snapshot.py`, `snapshot.json` / `SNAPSHOT.md` / `manifest.json` in a new run folder; acceptance = snapshot equals the ported review log on every review date (v1 and v2) | Written 3 Nov 2026 on branch `b1-snapshot` (cloud, no data): 23 unit tests pass; **golden acceptance test not yet run** (owner's PC) |
+| B2 | Daily NSE refresh (bhavcopy, index closes, calendar) | Not started |
+| B3 | First artifact dashboard (BAM status) from `snapshot.json` | Not started |
