@@ -4,7 +4,30 @@ Newest entry first. Each entry: what changed, what was checked, what remains.
 
 ---
 
-## 3 Nov 2026 — A8d: metrics and `bam run` CLI (branch `a8d-metrics-cli`, not merged)
+## 3 Nov 2026 — A8d verified on the owner's PC and merged
+
+Branch `a8d-metrics-cli` (commit `8e6883f`) checked on Windows with `data/raw/legacy/` present, then fast-forwarded into `main` with the owner's approval. No code changed.
+
+### What was checked (Windows, Python 3.12.10, pandas 3.1.0, numpy 2.5.4)
+
+| Check | Result |
+|---|---|
+| Diff review before running | Only additions (`metrics.py`, `cli.py`, 4 test files) plus the HANDOFF/TASKS edits; no change to `legacy_ref/`, golden data, rules, `.gitignore` or existing engine code; the CLI writes only to a new `runs/<run_id>/`, no network or deletions |
+| Full suite `pytest -p no:cacheprovider` | **159 passed**, 13 errors: all in `tests/unit/test_cli.py`, all `PermissionError` creating pytest's default temp folder (`%TEMP%\pytest-of-hp`, same environment issue as in A7) |
+| `tests/unit/test_cli.py` again with `--basetemp` in a writable folder | **15 passed**, so the whole suite is 172 passed |
+| `src/bam/cli.py run` | **Baseline check: PASS (31/31)**, exit 0; `runs/bam_run_20261103_120508/` with 58 outputs; manifest commit `8e6883f`, clean tree, 11 inputs matching `docs/DATA_MANIFEST.md` |
+
+`REPORT.md` of that run shows the protected values: cash 28.82% / 22.75% / ₹33,90,302.50; gold 42.17%; silver 38.74%; gold/silver 40.88%; gold/liquid 35.27%; 116 reviews, 44 cash reviews, 13 intervals, 446 of 1,197 closes in cash; gross 31.63%; annual 29.74 / 70.01 / 26.89 / 9.72 / 10.41%.
+
+### Follow-ups (not blocking)
+
+1. `REPORT.md` lists all 16 parking choices side by side. Gilt ETFs failed volume checks, and LIQUIDCASE legs sat in cash before listing. The warnings are only counted at the bottom (16 unavailable comparisons, 30 prelisting fallbacks); a per-row note would prevent misreading.
+2. pytest's default temp folder is not writable on this PC; set a dedicated `--basetemp` (e.g. under `runs/`) so `tests/unit/test_cli.py` runs with the plain command.
+3. Packaging for an installed `bam` command (see the entry below), then A9 and A10.
+
+---
+
+## 3 Nov 2026 — A8d: metrics and `bam run` CLI (branch `a8d-metrics-cli`, verified and merged — see entry above)
 
 Done in a cloud session **without `data/raw/legacy/`**, so the data-dependent golden checks were written but **not run**. They must be run on the owner's PC before merging (see "What remains").
 
