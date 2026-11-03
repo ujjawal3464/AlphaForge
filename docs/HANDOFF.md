@@ -4,6 +4,40 @@ Newest entry first. Each entry: what changed, what was checked, what remains.
 
 ---
 
+## 3 Nov 2026 — A6 one-command legacy reproduction
+
+### What changed
+
+- `src/bam/legacy_repro.py`: one command reproduces the legacy baseline from AlphaForge's own copies:
+  ```
+  .venv/Scripts/python src/bam/legacy_repro.py [--run-id NAME]
+  ```
+  It (1) checks every input's SHA-256 against `docs/DATA_MANIFEST.md` and refuses to run on a mismatch; (2) copies the unchanged `legacy_ref/` scripts and their inputs into `runs/<run_id>/work/`, because the scripts resolve paths from their own folder; (3) runs 9 steps: signals, 6 ledgers (2016/2017/2022 starts × open/close fills), 2022–26 parking, 2016–20 parking; (4) compares 15 golden files and 31 protected numbers; (5) writes `manifest.json` (Git commit, versions, input hashes, step timings, every result) and `REPORT.md`. It never writes to `legacy_ref/`, `data/raw/` or `tests/golden/`, and refuses to reuse a run folder.
+- `requirements.txt`: Python 3.12.10, pandas 3.1.0, numpy 2.5.4, pytest 9.2.0 (+ dependencies), in `.venv/` (ignored by Git). The legacy pandas version wasn't recorded. The pickle holds numpy-2 objects and pandas-3 string and datetime dtypes, and this environment reproduces the outputs, so it is taken as compatible.
+
+### What was checked (run `legacy_repro_a6_first`, ~73 s)
+
+| Check | Result |
+|---|---|
+| Staged inputs vs manifest hashes | 39/39 match |
+| Golden files | 15/15 pass: 4 byte-identical (`draft_bam_signals.csv`, both `validation.json`, `gold_buy_and_hold.csv`); 11 numerically equal, max relative difference 3.9e-12 (last-digit float differences, consistent with a different pandas/numpy version) |
+| Protected numbers (STRATEGY_RULES §3) at published precision | 30/31 pass: all CAGR, drawdown and ending values except one; 116 reviews, 44 cash reviews, 13 cash intervals with exact dates, 446/1,197 cash sessions, gross CAGR 31.63%, all 5 annual returns, 4 earlier-period CAGRs |
+| **Gold/Liquid 50/50 net CAGR** | **Regenerated 35.27%, protected table 35.28%.** Exact value 35.274991% (identical in the golden `comparison.csv`). The legacy golden report `BAM_parking_results.md` prints 35.27%; `BAM_PROJECT_HANDOFF.md` printed 35.28%, apparently 35.275% rounded again. The reproduction is exact; the protected table looks like a double-rounding slip |
+
+### Not reproduced (scripts never copied)
+
+- `bam_2022_2026_step1/` report files (`summarize_bam_2022.py`): its daily NAV is checked against the regenerated 2022 ledger instead, and its summary facts via the protected checks.
+- `.md`, `.zip` and monthly/quarterly/annual returns files of both parking folders (`report_parking_2022.py`, `report_early_period.py`).
+- 2016–2018 earlier-period figures (19.06% → 20.96%): not in the copied scripts' outputs.
+- Deeper rebuild from raw archives (reconcile scripts → `reconciled_etf_prices.csv`, membership from notices) not attempted; the run starts from the copied key data files.
+
+### What remains
+
+1. **Owner decision:** correct the Gold/Liquid figure in `docs/STRATEGY_RULES.md` §3 from 35.28% to 35.27% (with this entry as the reason, per hard rule 10), or keep it. Until then the runner reports FAIL on that one check and exits 1.
+2. A7: turn these comparisons into pytest golden tests.
+
+---
+
 ## 3 Nov 2026 — Extra legacy inputs copied (owner decision on A6 blocker)
 
 Owner chose to copy the missing inputs rather than rebuild them.
