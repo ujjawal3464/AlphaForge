@@ -1,0 +1,56 @@
+# A9 independent audit
+
+Started 3 Nov 2026. Checks the ported engine (`src/bam/`) against the written rules in `docs/STRATEGY_RULES.md` §1, using independent code paths and real data. **Audit only: no rule, engine code or protected number is changed.** Findings that would need a rule change are listed for the owner to decide.
+
+| Part | Scope | Status |
+|---|---|---|
+| A9a | Formulas: momentum, OLS alpha, Wilder RSI, SMAs, breadth tests and eligibility, top-10 ranking and ties, intersection, equity gate | Done |
+| A9b | Membership samples vs NSE index notices; 201-member snapshots; effective-date timing | Pending |
+| A9c | Costs, cash dividends and split/bonus handling in the ledger | Pending |
+
+---
+
+## A9a — signal formulas (done)
+
+### Method
+
+`src/bam/audit/reference.py` re-implements each rule from the rule text, using deliberately different methods from `bam.signals`:
+
+| Rule | Engine (`bam.signals`) | Reference (`bam.audit.reference`) |
+|---|---|---|
+| Momentum 0.4 × 63 + 0.3 × 126 + 0.3 × 252 sessions | Shifted whole frames | Point lookups by row |
+| Alpha: OLS intercept, 378 excess returns, rf 6.5%/yr | Rolling mean/cov/var moments | `numpy.linalg.lstsq` on [1, x] per window |
+| Wilder RSI(14), seed = mean of first 14 changes, restart after gaps | Hand loop, `(avg·13 + x)/14` | Gap-free runs, incremental form `avg += (x − avg)/14` |
+| SMA20/50/100/200 | Rolling means | Window means |
+| Breadth eligibility | 200 valid closes, current close, valid RSI, close 55 back | **Written rule only** (no RSI condition) |
+| Top 10, ties alphabetical | Stable sort of the sorted member list | Sort by (−score, symbol) |
+
+`src/bam/audit/a9_formulas.py` recomputes every review from scratch with the reference code and compares it with the ported engine.
+
+### Results (run `audit_a9_formulas_1`, real data, 259 reviews 2016-01-15 → 2026-10-15)
+
+| Check | Result |
+|---|---|
+| Member-level comparisons | 51,923 (every member at every review) |
+| Momentum | Identical (max relative difference 0) |
+| Alpha | Max relative difference 4.4e-10 (least squares vs rolling moments; well within float noise for values ~1e-3) |
+| Wilder RSI | Max difference 4.3e-14 RSI points |
+| Breadth | Max difference 2.2e-16 |
+| Breadth-eligible counts, momentum top 10, alpha top 10, intersection, equity gate | **0 mismatches** in 259 reviews |
+| Exact score ties in any review | None, so the alphabetical tie rule never decided a selection |
+| Cases where the engine's extra "valid RSI" condition excluded a stock the written rule would include | **0.** It is implied: with 200 consecutive valid closes, RSI is always seeded |
+| Members with no price series, or no close on the review date | 0 at every review |
+| Breadth-ineligible members per review | Mean 1.7, max 8 (Mar–Jun 2025), consistent with recent listings lacking 200 sessions |
+
+Fast regression test: `tests/unit/test_audit_reference.py` (reference vs engine on random data with gaps, including written-rule vs engine eligibility).
+
+### Findings
+
+1. **The ported formulas implement the written rules.** No discrepancy beyond floating-point noise.
+2. The open question from A8a (the RSI condition in eligibility) is settled: never binding in the data, and implied by the 200-close requirement. The rule text can stay as written.
+3. Index (Nifty 50) history is complete for every trading day; the loader raises otherwise.
+
+### Not covered by A9a
+
+- Correctness of the **inputs** (adjusted prices, membership, corporate actions): A9b and A9c.
+- Point-in-time timing (look-ahead): A10, being done in a separate cloud session.

@@ -4,6 +4,28 @@ Newest entry first. Each entry: what changed, what was checked, what remains.
 
 ---
 
+## 3 Nov 2026 — A9a audit: signal formulas
+
+### What changed
+
+- `src/bam/audit/reference.py`: independent reference implementations from the rule text (point lookups, `lstsq` OLS, incremental Wilder RSI, written-rule eligibility, (−score, symbol) ranking). Audit only; the engine never imports it.
+- `src/bam/audit/a9_formulas.py`: recomputes all 259 reviews with the reference code and compares with the ported engine; writes `runs/<run_id>/a9_formulas.json`. About 3 minutes.
+- `tests/unit/test_audit_reference.py` (4 fast tests): reference vs engine on random data with gaps.
+- `docs/AUDIT_A9.md`: audit report (A9a section done; A9b, A9c pending).
+
+### What was checked
+
+- Run `audit_a9_formulas_1` on real data: 51,923 member checks; momentum identical, alpha within 4.4e-10 relative, RSI within 4e-14 points, breadth within 2e-16; **0 mismatches** in eligible counts, both top-10 lists, intersections and the equity gate. No exact score ties. The extra RSI eligibility condition never binds (0 cases). Every member is priced at every review.
+- New unit tests: 4 passed.
+
+### What remains
+
+- A9b membership samples vs NSE notices, including snapshots with 201 members and effective-date timing.
+- A9c costs, dividends, splits/bonuses.
+- A10 look-ahead runs in a cloud session on branch `a10-lookahead`, touching only `tests/lookahead/`, `src/bam/analytics/lookahead.py` and `docs/handoff_A10.md`.
+
+---
+
 ## 3 Nov 2026 — A8d verified on the owner's PC and merged
 
 Branch `a8d-metrics-cli` (commit `8e6883f`) checked on Windows with `data/raw/legacy/` present, then fast-forwarded into `main` with the owner's approval. No code changed.

@@ -34,5 +34,8 @@ Phases moved from CLAUDE.md §9. Work one small task at a time; each ends with a
   - A8b ledger (stock/cash accounting, costs, dividends, open/close fills, start dates) — done 3 Nov 2026 (42/42 outputs byte-identical; 92 tests pass)
   - A8c parking simulation vs golden parking folders — done 3 Nov 2026 (13/13 outputs identical; 124 tests pass)
   - A8d metrics and summaries (CAGR, drawdown, intervals, annual returns) vs protected numbers; `bam run` CLI — done 3 Nov 2026 (written on branch `a8d-metrics-cli`; verified on the owner's PC: 172 tests pass, `bam run` baseline check 31/31; merged into `main`)
-- A9 Independent audit: Wilder RSI, OLS alpha, SMAs, membership samples, costs, dividends.
+- A9 Independent audit: Wilder RSI, OLS alpha, SMAs, membership samples, costs, dividends. Report: `docs/AUDIT_A9.md`.
+  - A9a signal formulas vs independent reference code — done 3 Nov 2026 (0 mismatches in 259 reviews)
+  - A9b membership samples vs NSE notices; 201-member snapshots; effective-date timing
+  - A9c costs, dividends, splits/bonuses in the ledger
 - A10 Look-ahead test.
