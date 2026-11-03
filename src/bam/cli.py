@@ -2,6 +2,7 @@
 
     bam run [--run-id NAME] [--data-version v2|v1]
     bam snapshot --as-of YYYY-MM-DD [--data-version v2|v1] [--run-id NAME]
+    bam agents run --snapshot-run-id ID [--dry-run]
 
 Runs the ported BAM pipeline (signals -> six ledgers -> both parking studies -> metrics) on the
 hash-checked inputs in ``data/raw/legacy/`` and writes a new ``runs/<run_id>/`` folder:
@@ -19,6 +20,11 @@ docs/DATA_MANIFEST.md. Nothing in data/raw/, legacy_ref/ or tests/golden/ is wri
 ``bam snapshot`` writes runs/<run_id>/snapshot.json, SNAPSHOT.md and manifest.json: BAM's state at the close of
 one date, built only from data dated on or before it (bam.analytics.snapshot). Same refusals as ``bam run``, and
 it refuses a date that is not a session or has no closes in the data.
+
+``bam agents run`` runs the daily agents run on one snapshot folder (bam.agents.orchestrator): BAM Tracker and
+Verifier in Python, then the Orchestrator's brief, gated by the Verifier. It writes runs/agents_<as_of>_<time>/
+with brief.md (or brief_blocked.md), agents_section.json and manifest.json. ``--dry-run`` uses a fixed brief built
+from the findings and makes no model call; without it the run uses the Claude Agent SDK and API credits.
 
 Data versions: v2 (default) applies the reviewed entitlement corrections in
 src/bam/data/corrections/entitlements_v2.csv and checks the v2 baseline; v1 uses the legacy inputs unchanged and
@@ -491,7 +497,26 @@ def main(argv: list[str] | None = None) -> int:
     sn.add_argument("--data-version", choices=store.DATA_VERSIONS, default=store.DATA_VERSION,
                     help="v2 (default): legacy inputs + A9c corrections; v1: legacy inputs")
     sn.add_argument("--run-id", default=None, help="folder name under runs/ (default snapshot_<date>_<time>)")
+    ag = sub.add_parser("agents", help="agent runs (research only, read-only)")
+    ag_sub = ag.add_subparsers(dest="agents_command", required=True)
+    ar = ag_sub.add_parser("run", help="daily agents run on one snapshot, into a new runs/agents_<as_of>_<time>/")
+    ar.add_argument("--snapshot-run-id", required=True, help="a bam snapshot folder under runs/")
+    ar.add_argument("--dry-run", action="store_true",
+                    help="fixed brief built from the findings: no model call, no API credits")
     args = ap.parse_args(argv)
+    if args.command == "agents":
+        from bam.agents import orchestrator
+        out = orchestrator.run_daily(args.snapshot_run_id, dry_run=args.dry_run)
+        m = json.loads((out / orchestrator.MANIFEST_FILE).read_text(encoding="utf-8"))
+        print(f"Wrote {out}")
+        if m["status"] == "failed":
+            print(f"Run failed: {m['failure_reason']}")
+        else:
+            b = m["brief"]
+            print(f"Brief {b['status']} after {b['attempts']} attempt(s)"
+                  + (f"; {len(b['problems'])} problem(s), see {orchestrator.BLOCKED_FILE}" if b["problems"] else ""))
+        print(DISCLAIMER)
+        return 0 if m["status"] == "completed" and m["brief"]["status"] == "passed" else 1
     if args.command == "snapshot":
         run_id = args.run_id or lr.default_run_id(f"snapshot_{args.as_of}")
         out = snapshot(run_id, args.as_of, data_version=args.data_version, argv=argv)

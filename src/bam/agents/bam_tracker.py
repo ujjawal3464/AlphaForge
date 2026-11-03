@@ -18,14 +18,13 @@ from datetime import date, datetime
 
 from bam.agents.sources import (SNAPSHOT_SOURCE_NAME, canonical_value, escape_token, resolve_pointer,
                                snapshot_source_url)
+from bam.agents.wording import BANNED_WORDS  # noqa: F401  (re-exported: claims are tested against it)
 
 AGENT = "bam_tracker"
 TOPIC = "BAM"
 # An alert fires when the next review is this many sessions away or fewer (sessions after as_of, up to and
 # including the review date). Open question for the owner (docs/handoff_C4.md).
 ALERT_SESSIONS = 2
-# Never in a claim: whole words, case-insensitive. The same list as the Verifier's (C5).
-BANNED_WORDS = ("buy", "sell", "recommend", "target price", "should", "accumulate", "exit")
 
 # Plain-English names of the six breadth tests, in the snapshot's order (bam.analytics.snapshot.COMPONENTS).
 COMPONENT_LABELS = {

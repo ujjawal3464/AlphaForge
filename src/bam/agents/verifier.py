@@ -35,13 +35,13 @@ from pathlib import Path
 from bam.agents.findings import VERIFIER, FindingNotFoundError, FindingsStore
 from bam.agents.sources import (SNAPSHOT_FILE, PointerError, canonical_value, parse_snapshot_source_url,
                                 resolve_pointer)
+from bam.agents.wording import BANNED_WORDS
 
 ROOT = Path(__file__).resolve().parents[3]
 MANIFEST_FILE = "manifest.json"
 
-# Buy/sell wording, the same list as the BAM Tracker (C4). Whole words or phrases, case-insensitive, so
-# "exit" is caught and "exiting" or "Buyback" are not.
-BANNED_WORDS = ("buy", "sell", "recommend", "target price", "should", "accumulate", "exit")
+# Buy/sell wording (``wording.BANNED_WORDS``, shared with the BAM Tracker). Whole words or phrases,
+# case-insensitive, so "exit" is caught and "exiting" or "Buyback" are not.
 _BANNED = [(w, re.compile(r"(?<![A-Za-z0-9])" + r"\s+".join(map(re.escape, w.split())) + r"(?![A-Za-z0-9])",
                           re.IGNORECASE)) for w in BANNED_WORDS]
 
