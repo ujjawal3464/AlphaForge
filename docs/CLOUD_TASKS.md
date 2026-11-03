@@ -41,7 +41,7 @@ then fetches, reviews, verifies on real data, merges and pushes. A cloud session
 | C4 | BAM Tracker: snapshot → findings | Done (merged 3 Nov 2026) | `c4-bam-tracker` |
 | C5 | Verifier: deterministic checks of findings | Done (merged 3 Nov 2026) | `c5-verifier` |
 | C6 | Agent usage and token log | Done (merged 3 Nov 2026) | `c6-usage-log` |
-| C7 | Agent SDK wiring and dry-run orchestrator | In progress (cloud) | `c7-agent-sdk` |
+| C7 | Agent SDK wiring and dry-run orchestrator | Done (merged 3 Nov 2026) | `c7-agent-sdk` |
 
 Statuses: Ready → In progress (cloud) → Review (local verification) → Done (merged), or Blocked (reason given).
 

@@ -4,6 +4,53 @@ Newest entry first. Each entry: what changed, what was checked, what remains.
 
 ---
 
+## 3 Nov 2026 — C7 verified and merged: Agent SDK wiring and dry-run orchestrator
+
+Cloud branch `c7-agent-sdk` (`4922637`) merged into `main` without conflicts. Full handoff: `docs/handoffs/C7.md` (prompts, models, tool lists, live-client options).
+
+### What C7 added
+
+- `wording.py`: one banned-word list, now imported by `bam_tracker.py` and `verifier.py` (their only change).
+- `roster.py`: one spec per agent, with model ids in one place. Only the Orchestrator, BAM Tracker and Verifier are enabled. No spec has a Kite tool, and every tool list passes `assert_readonly`.
+- `mcp_bam_data.py`: the C3 tools as an in-process `bam-data` MCP server. The SDK is imported only when a live call is made.
+- `orchestrator.py`, `run_daily`:
+  - The BAM Tracker and Verifier steps are deterministic Python.
+  - The Orchestrator writes the brief, the only LLM call.
+  - The brief is checked for cited numbers and banned words, with one retry. If it still fails, it is blocked, and `brief_blocked.md` is written instead.
+  - Writes `runs/agents_<as_of>_<time>/`.
+- Live client options:
+  - no built-in tools
+  - only the `bam-data` server, with `strict_mcp_config` (the owner's Kite connector is not loaded)
+  - `permission_mode="dontAsk"`
+  - forbidden Kite names disallowed
+  - `assert_readonly` before every call
+- `bam agents run --snapshot-run-id ID [--dry-run]`.
+- `requirements.txt`: `claude-agent-sdk==0.2.172`.
+
+### What was checked (owner's PC)
+
+| Check | Result |
+|---|---|
+| Fast suite on the merged tree | 912 passed, 5 skipped, 1 xfail (known) |
+| Skips | 4 SDK-dependent tests (one in `test_orchestrator.py`, three in `tests/safety/test_agent_tools.py`), because `claude-agent-sdk` is **not installed** in `.venv` yet. The fifth is C3's Windows symlink test. |
+| Dry run on real data: `run_daily("snapshot_2026-10-30_check", dry_run=True)`, scratch database | `completed`. 24 findings: 24 verified, 0 pending, 0 rejected. Brief passed on attempt 1. Previous snapshot `snapshot_2026-10-15_check`, trading calendar 3,175 sessions (hash recorded). Brief numbers match the snapshot (breadth 29.90%, cash, 199 eligible). Output folder `runs/agents_2026-10-30_20261103T205239Z`. |
+
+### Not yet done (needs the owner's go-ahead)
+
+- Install the pinned SDK (`pip install -r requirements.txt`) and rerun the 4 skipped live-client safety tests.
+- One live run (`bam agents run --snapshot-run-id snapshot_2026-10-30_check`). It uses the owner's API credits: one or two Opus calls.
+
+### Owner decisions open (C7)
+
+- Should a blocked brief count as a `completed` run?
+- Error rows with zero tokens when the SDK reported no usage.
+- Should dry runs write to `data/findings.db`? (Add `--db-path`?)
+- Should blocked drafts be kept?
+- Should the Orchestrator have tools for writing the brief?
+- The BAM Tracker and Verifier model ids are recorded but not used, since both run as Python.
+
+---
+
 ## 3 Nov 2026 — C3–C6 verified and merged (bam-data tools, BAM Tracker, Verifier, usage log)
 
 Four cloud sessions ran in parallel from `docs/CLOUD_TASKS.md`. Each touched only its own three files. All four were merged into `main` without conflicts:
