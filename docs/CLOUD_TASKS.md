@@ -45,7 +45,7 @@ then fetches, reviews, verifies on real data, merges and pushes. A cloud session
 | E1 | Realism ledger: settlement and whole shares (sensitivity only) | Done (merged 4 Nov 2026) | `e1-realism-ledger` |
 | E2 | Equity delivery charges calculator (dated rate table) | Done (merged 4 Nov 2026) | `e2-charges` |
 | D1 | Portfolio agent, deterministic part | Done (merged 4 Nov 2026) | `d1-portfolio` |
-| E3 | `bam realism` command, slippage and capacity flags | In progress (cloud) | `e3-realism-cli` |
+| E3 | `bam realism` command, slippage and capacity flags | Done (merged 4 Nov 2026) | `e3-realism-cli` |
 | G1 | Dashboard v2 data builder (backtest pages) | Ready | `g1-dashboard-data` |
 | T1 | Faster snapshot golden test (same coverage) | Ready | `t1-fast-snapshot-golden` |
 | T2 | GitHub Actions: fast suite on every push | Ready | `t2-ci` |

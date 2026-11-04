@@ -4,6 +4,56 @@ Newest entry first. Each entry: what changed, what was checked, what remains.
 
 ---
 
+## 4 Nov 2026 — E3 verified and merged: `bam realism`, slippage, capacity flags
+
+Cloud branch `e3-realism-cli` (`91d7e9e`) merged into `main` without conflicts. The full handoff is in `docs/handoffs/E3.md`.
+
+- `realism.py` was extended: 22 existing lines were reworked, but no existing test changed.
+- `cli.py` gained only the `realism` subcommand.
+- No frozen engine file changed.
+
+### What it added
+
+- **`Effects.slippage_bps`:**
+  - Buys fill at the execution price × (1 + bps/10⁴), sells at × (1 − bps/10⁴).
+  - Holdings are still valued at the unslipped close.
+- **`Effects.max_volume_share`:**
+  - Flags only. A trade is flagged when its units exceed that share of the day's volume.
+  - Fills never change.
+- **`with_and_without`:**
+  - New rows: `slippage_<N>bps`.
+  - With a rates table, also `real_charges` and `all_effects`. Without one, those rows are left out, with a caveat.
+- **`bam realism [--start] [--fill] [--slippage-bps N …] [--max-volume-share X] [--rates PATH] [--run-id]`:**
+  - Writes `realism.csv`, `REALISM.md` (ends with the disclaimer) and `manifest.json` (input hashes checked against `docs/DATA_MANIFEST.md`).
+  - Refuses before writing anything if the folder already exists or an input hash differs.
+
+### What was checked (owner's PC)
+
+| Check | Result |
+|---|---|
+| Fast suite on the merged tree | 1,115 passed, 1 skipped (Windows symlink), 1 xfail (known) |
+| Golden, real data: `tests/golden/test_realism_golden.py` | 15 passed. All effects off still equals the frozen ledger, and the `bam realism` baseline equals the protected numbers. |
+| `bam realism --slippage-bps 5 10 25 --max-volume-share 0.05 --run-id realism_e3_check_20261104` | Written. The E1 rows are identical to the E1 check. The table is below. |
+
+### With and without: BAM + cash 2022–26, open fill, 0.175% stock cost a side, pre-tax
+
+| Variant | CAGR | Change | Max drawdown | End value | Slippage paid |
+|---|---|---|---|---|---|
+| Baseline (frozen rules) | 28.82% | — | −22.75% | ₹33,90,302 | — |
+| Settlement | 27.75% | −1.07 pt | −22.75% | ₹32,56,298 | — |
+| Whole shares | 28.75% | −0.06 pt | −22.68% | ₹33,82,237 | — |
+| Settlement + whole shares | 27.65% | −1.17 pt | −22.68% | ₹32,44,972 | — |
+| Slippage 5 bps | 28.02% | −0.79 pt | −23.00% | ₹32,90,829 | ₹67,519 |
+| Slippage 10 bps | 27.24% | −1.58 pt | −23.24% | ₹31,94,273 | ₹1,32,641 |
+| Slippage 25 bps | 24.90% | −3.92 pt | −23.97% | ₹29,21,265 | ₹3,14,371 |
+
+How to read it:
+- **Capacity:** no trade exceeded 5% of that day's volume. That is expected at ₹10 lakh.
+- **Slippage:** each 5 bps of slippage costs about 0.8 points a year over 546 trades. The real size of the slippage is unknown; these values are sensitivities, not estimates.
+- **Real charges:** those rows are not in the table yet. They wait for the sourced rate table (E2).
+
+---
+
 ## 4 Nov 2026 — E1 realism ledger verified and merged (settlement, whole shares)
 
 Cloud branch `e1-realism-ledger` (`f02c23e`) merged into `main` without conflicts. The full handoff is in `docs/handoffs/E1.md`.
