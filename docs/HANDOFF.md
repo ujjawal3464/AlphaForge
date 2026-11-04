@@ -4,6 +4,52 @@ Newest entry first. Each entry: what changed, what was checked, what remains.
 
 ---
 
+## 4 Nov 2026 — G1 dashboard data builder verified and merged
+
+Cloud branch `g1-dashboard-data` (`c34b035`) merged into `main`. The full handoff is in `docs/handoffs/G1.md`.
+
+### What it added
+
+- `src/bam/report/dashboard_data.py`:
+  - `build_dashboard_data(root, bam_run_id=None, snapshot_run_id=None, agents_run_id=None)` builds these sections: `overview`, `nav`, `cash_intervals`, `runs`, `today` and `brief`.
+  - Every value is copied from a run output. Each carries a `source` (`runs/<id>/<file>#<pointer>`) and an `as_of`.
+  - Every file it reads is first checked against its manifest's SHA-256. A file that fails leaves its section out, with a caveat.
+  - `write_dashboard_data` writes only under `runs/` and never overwrites unless asked.
+  - It also runs as a script: `python src/bam/report/dashboard_data.py --out runs/dashboard/<name>.json`.
+
+### Changes made locally
+
+1. **How "latest" is chosen.**
+   - The first build on real data picked the wrong runs:
+     - `pytest_bam_run_…`: a data-v1 run left behind by the golden test fixture.
+     - `agents_…231823Z`: a dry run, whose brief is written by code, not the model.
+   - New `default_eligible`: when no run id is given, "latest" now skips any `bam run` not on the default data version (`store.DATA_VERSION`, v2) and any agents run with `dry_run: true`.
+   - An explicit run id can still name either.
+   - If no run is eligible, the latest run of any type is used, with a caveat.
+   - Tests:
+     - The test fixture now adds one non-dry agents run, made by a stand-in client with no API call.
+     - New test: a newer dry run and a newer v1 run are both skipped, and an explicit run id still works.
+2. **`test_passed_brief` failed on Windows only.** `brief.md` has CRLF line endings on Windows, and `read_text` changed them, so the test now compares the exact bytes.
+
+### What was checked (owner's PC)
+
+| Check | Result |
+|---|---|
+| `tests/unit/test_dashboard_data.py` | 22 passed |
+| Fast suite on the merged tree | see the commit; 1,137 tests including these |
+| Real build: `runs/dashboard/dashboard_v2_2026-11-04.json` | Selected `bam_run_v2_20261103`, `snapshot_2026-10-30_check` and `agents_2026-10-30_20261103T213459Z` (the live Opus run). No caveats. |
+| Numbers against STRATEGY_RULES §3 | net CAGR 28.82%, gross 31.63%, max drawdown −22.75%, end value ₹33,90,302.50, 116 reviews, 44 cash reviews, 13 cash intervals, 446 of 1,197 sessions in cash: all equal |
+
+### Not done
+
+- The dashboard v2 artifact page itself: this is local work with the claude.ai artifact tools.
+- G1's open questions:
+  - NAV source: the parking study's `daily_NAV.csv`, or the ledger file?
+  - Should agents "latest" be ordered by the snapshot's `as_of`?
+  - A `bam dashboard-data` subcommand.
+
+---
+
 ## 4 Nov 2026 — E3 verified and merged: `bam realism`, slippage, capacity flags
 
 Cloud branch `e3-realism-cli` (`91d7e9e`) merged into `main` without conflicts. The full handoff is in `docs/handoffs/E3.md`.

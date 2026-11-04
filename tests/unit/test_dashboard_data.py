@@ -31,6 +31,17 @@ USAGE = {"usage": {"input_tokens": 10, "output_tokens": 5, "cache_read_input_tok
                    "cache_creation_input_tokens": 0}, "num_turns": 1, "total_cost_usd": 0.001}
 
 
+class ModelLike:
+    """A stand-in for the model client (no API call): it writes the dry-run brief from the findings in the
+    prompt, so the run is a normal, non-dry agents run that the dashboard may pick as latest."""
+    model = "fake-model"
+
+    def run(self, spec, prompt):
+        rows = json.loads(prompt.split("JSON:\n", 1)[1].split("\n\nWrite the daily brief", 1)[0])
+        text = orc.dry_run_brief([{**r, "verifier_status": "verified"} for r in rows])
+        return orc.AgentReply(text=text, result=USAGE, model=self.model)
+
+
 # --- fake bam run folders -------------------------------------------------------------------------------
 
 def _result(run_id: str, cagr: float) -> dict:
@@ -122,6 +133,7 @@ def template(tmp_path_factory):
         cli.snapshot("snapZ", BEFORE, root=root, raw_dir=raw)
         orc.run_daily("snapZ", root=root, dry_run=True)
         orc.run_daily("snapA", root=root, dry_run=True)
+        orc.run_daily("snapA", root=root, client=ModelLike())   # the latest eligible: not a dry run
     make_bam_run(root, "bam_new", "2026-11-03T10:00:00", cagr=0.30)
     make_bam_run(root, "snapshot_old", "2026-11-01T10:00:00", cagr=0.25)   # a bam run, despite its name
     (root / "runs" / ".pytest_tmp").mkdir()
@@ -366,3 +378,16 @@ def test_write_refusals(root):
     with pytest.raises(FileExistsError):
         dd.write_dashboard_data("runs/dash.json", data, root=root)
     dd.write_dashboard_data("runs/dash.json", data, root=root, overwrite=True)
+
+
+def test_latest_passes_over_dry_runs_and_other_data_versions(root):
+    with pytest.MonkeyPatch.context() as mp:
+        mp.setattr(orc, "_utc_now", lambda: T0 + timedelta(hours=1))
+        later_dry = orc.run_daily("snapA", root=root, dry_run=True).name   # newer, but a dry run
+    make_bam_run(root, "bam_v1_later", "2026-11-04T10:00:00", cagr=0.99)
+    m = root / "runs" / "bam_v1_later" / "manifest.json"
+    m.write_text(json.dumps({**json.loads(m.read_text(encoding="utf-8")), "data_version": "v1"}), encoding="utf-8")
+    data = dd.build_dashboard_data(root)
+    assert data["selected"][dd.AGENTS] != later_dry and data["selected"][dd.BAM_RUN] == "bam_new"
+    assert data["caveats"] == []
+    assert dd.build_dashboard_data(root, agents_run_id=later_dry)["selected"][dd.AGENTS] == later_dry  # explicit

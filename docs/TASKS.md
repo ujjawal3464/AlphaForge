@@ -82,7 +82,7 @@ Cloud tasks: briefs and status in `docs/CLOUD_TASKS.md`. Live-data and schedulin
 
 | # | Task | Status |
 |---|---|---|
-| G1 | Dashboard data builder: one hash-checked JSON from run folders (cloud); artifact page published locally | Ready (cloud) |
+| G1 | Dashboard data builder: one hash-checked JSON from run folders (cloud); artifact page published locally | Data builder done 4 Nov 2026 (cloud; merged). Artifact page not yet published |
 
 ## Test and tooling
 

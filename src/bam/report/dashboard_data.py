@@ -14,7 +14,8 @@ Kinds are told apart by ``manifest.json``, never by folder name:
 
 Folders without a ``manifest.json`` (pytest's temp folder) and manifests of other kinds are passed over. The
 latest run of a kind is: ``bam run`` by (``started``, run id); ``bam snapshot`` by (``as_of``, run id), as
-``bam_data.list_snapshots``; ``bam agents run`` by (snapshot ``as_of``, ``started``, run id).
+``bam_data.list_snapshots``; ``bam agents run`` by (snapshot ``as_of``, ``started``, run id). "Latest" passes
+over ``bam run`` folders not on the default data version and dry agents runs (``default_eligible``).
 
 Every file read is first checked against its manifest's ``outputs`` (path and SHA-256), and parsed from the
 bytes that were hashed. A file that is missing, unlisted or changed leaves its section(s) empty with a caveat;
@@ -49,6 +50,7 @@ if __package__ in (None, ""):  # run as a script: make ``import bam`` work witho
 
 from bam import legacy_repro as lr
 from bam.agents.sources import PointerError, escape_token, resolve_pointer
+from bam.data.store import DATA_VERSION
 
 ROOT = lr.ROOT
 DISCLAIMER = "Research only, not investment advice. Past results don't predict future returns."
@@ -296,13 +298,29 @@ def brief_section(root: Path, run_id: str, manifest: dict, caveats: list[str]) -
 
 # --- build ----------------------------------------------------------------------------------------------
 
+def default_eligible(kind: str, m: dict) -> bool:
+    """May this run be picked as "latest" when no run id is given? Test and check runs are passed over: a
+    ``bam run`` must be on the default data version (the golden fixture writes v1 runs), and an agents run must
+    not be a dry run (its brief is written by code, not the model). An explicit run id may still name either."""
+    if kind == BAM_RUN:
+        return m.get("data_version") == DATA_VERSION
+    if kind == AGENTS:
+        return m.get("dry_run") is not True
+    return True
+
+
 def _pick(found: dict, kind: str, run_id: str | None, caveats: list[str]) -> tuple[str, dict] | None:
     runs = found[kind]
     if run_id is None:
         if not runs:
             caveats.append(f"no {kind} folder under runs/")
             return None
-        return runs[-1]
+        eligible = [r for r in runs if default_eligible(kind, r[1])]
+        if not eligible:
+            caveats.append(f"no {kind} folder is eligible as latest (default data version {DATA_VERSION}, "
+                           f"not a dry run); used the latest of any: runs/{runs[-1][0]}")
+            return runs[-1]
+        return eligible[-1]
     for rid, m in runs:
         if rid == run_id:
             return rid, m
