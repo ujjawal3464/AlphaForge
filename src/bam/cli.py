@@ -3,6 +3,8 @@
     bam run [--run-id NAME] [--data-version v2|v1]
     bam snapshot --as-of YYYY-MM-DD [--data-version v2|v1] [--run-id NAME]
     bam agents run --snapshot-run-id ID [--dry-run]
+    bam realism [--start 2022-01-01] [--fill open|close] [--slippage-bps N ...] [--max-volume-share X]
+                [--rates PATH] [--data-version v2|v1] [--run-id NAME]
 
 Runs the ported BAM pipeline (signals -> six ledgers -> both parking studies -> metrics) on the
 hash-checked inputs in ``data/raw/legacy/`` and writes a new ``runs/<run_id>/`` folder:
@@ -25,6 +27,12 @@ it refuses a date that is not a session or has no closes in the data.
 Verifier in Python, then the Orchestrator's brief, gated by the Verifier. It writes runs/agents_<as_of>_<time>/
 with brief.md (or brief_blocked.md), agents_section.json and manifest.json. ``--dry-run`` uses a fixed brief built
 from the findings and makes no model call; without it the run uses the Claude Agent SDK and API credits.
+
+``bam realism`` writes runs/<run_id>/realism.csv, REALISM.md and manifest.json: the Phase E with/without table
+(bam.engine.realism.with_and_without) for BAM + cash from ``--start``, net of the frozen stock cost, with one row
+per slippage value and, with ``--rates`` (an E2 charges table), the real-charges rows. Sensitivity only: the
+baseline row is the frozen ledger. Same refusals as ``bam snapshot``, plus a charges table that fails to load or
+does not cover the window's execution dates.
 
 Data versions: v2 (default) applies the reviewed entitlement corrections in
 src/bam/data/corrections/entitlements_v2.csv and checks the v2 baseline; v1 uses the legacy inputs unchanged and
@@ -477,6 +485,183 @@ def snapshot(run_id: str, as_of: str, root: Path = lr.ROOT, raw_dir: Path = lr.R
     return run_dir
 
 
+# --- realism ------------------------------------------------------------------------------------------
+
+REALISM_INPUT_FILES = SNAPSHOT_INPUT_FILES  # signals, prices and entitlements; no ETF files
+REALISM_START = "2022-01-01"  # the protected 2022-26 headline window
+REALISM_COLUMNS = [("variant", "Variant"), ("costs", "Cost model"), ("slippage_bps", "Slippage (bps)"),
+                   ("cagr", "CAGR"), ("cagr_change", "Change"), ("max_drawdown", "Max drawdown"),
+                   ("end_value", "End value (Rs)"), ("trades", "Trades"), ("total_cost", "Costs (Rs)"),
+                   ("shortfall_days", "Shortfall days"), ("shortfall_total", "Shortfall (Rs)"),
+                   ("rounding_cash_total", "Rounding cash (Rs)"), ("slippage_total", "Slippage (Rs)"),
+                   ("capacity_flags", "Capacity flags"), ("complete", "Complete")]
+REALISM_EFFECTS = [
+    ("baseline", "The frozen rules: fills at the open (or close), fractional units, same-day reuse of sale "
+                 "proceeds, the proportional stock cost of bam.engine.costs."),
+    ("settlement", "Only the same-day credit share of a sale's value is usable on the sale day (80% before "
+                   "2024-10-07, 100% from then; STRATEGY_RULES section 4.1); buys needing more are scaled down "
+                   "pro rata and the shortfall waits in cash for the next review."),
+    ("whole_shares", "Buys round down to whole shares; a partial sale rounds the remaining position down. "
+                     "Leftover rupees stay in cash."),
+    ("both", "settlement and whole_shares together."),
+    ("slippage_<N>bps", "Buys fill at the execution price x (1 + N/10,000), sales at x (1 - N/10,000). "
+                        "Positions are still valued at the unslipped close."),
+    ("real_charges", "The dated charges table (--rates) in place of the proportional cost: each trade costed "
+                     "with bam.engine.charges.cost_fn."),
+    ("all_effects", "settlement, whole_shares and real_charges together; all_effects_slippage_<N>bps adds "
+                    "N bps of slippage."),
+    ("capacity flag", "Not a variant: a trade is flagged when its units exceed --max-volume-share x that "
+                      "day's volume. The fill is never changed."),
+]
+CAPACITY_LISTED = 50  # flagged baseline trades listed in REALISM.md (the count is always complete)
+
+
+def realism_input_paths(raw_dir: Path = lr.RAW) -> list[Path]:
+    """The inputs ``bam realism`` reads (signals from the store, prices, entitlements)."""
+    return [raw_dir / f for f in REALISM_INPUT_FILES] + sorted(raw_dir.glob(INDEX_GLOB))
+
+
+def load_realism_inputs(raw_dir: Path, data_version: str):
+    """(price tables, review log, entitlements) for the realism ledger, on ported code."""
+    from bam.engine.ledger import PriceTables
+    from bam.signals.select import build_signals_from_store
+
+    sig = build_signals_from_store(raw_dir, data_version)
+    return (PriceTables.from_raw(store.load_raw_prices(raw_dir)), sig.signals,
+            store.load_entitlements(raw_dir, data_version))
+
+
+def _rel(p: Path, root: Path) -> str:
+    try:
+        return p.resolve().relative_to(root.resolve()).as_posix()
+    except ValueError:
+        return str(p.resolve())
+
+
+def _fmt(key: str, v) -> str:
+    if v is None or (isinstance(v, float) and np.isnan(v)):
+        return "n/a"
+    if key in ("cagr", "max_drawdown"):
+        return f"{v * 100:.2f}%"
+    if key == "cagr_change":
+        return f"{v * 100:+.2f} pt"
+    if key in ("end_value", "total_cost", "shortfall_total", "rounding_cash_total", "slippage_total"):
+        return f"{v:,.2f}"
+    if key == "slippage_bps":
+        return f"{v:g}"
+    if key == "complete":
+        return "yes" if v else "NO"
+    return str(v)
+
+
+def build_realism_report(table: pd.DataFrame, flags: pd.DataFrame, manifest: dict) -> str:
+    e = manifest["effects"]
+    rates = manifest["rates"]
+    lines = [f"# BAM realism run `{manifest['run_id']}`", "",
+             f"Git `{manifest['git']['commit'][:7]}`{' (dirty)' if manifest['git']['dirty_files'] else ''}; "
+             f"data version {manifest['data_version']}; {len(manifest['inputs'])} inputs, all SHA-256 matched "
+             f"docs/DATA_MANIFEST.md.", "",
+             f"BAM + cash from the first execution on or after {e['start']} ({table.start.iloc[0] or 'n/a'} to "
+             f"{table.end.iloc[0] or 'n/a'}), {e['fill']} fill, Rs 10 lakh start, pre-tax. Stock cost "
+             f"{e['stock_cost_per_side'] * 100:.3f}% a side unless the row says real charges. Charges table: "
+             + (f"`{rates['path']}` (SHA-256 {rates['sha256'][:12]}...)." if rates else "none."), "",
+             "**Sensitivity only.** The baseline row is the frozen rules; the other rows switch simplifications "
+             "off. No frozen rule or protected number changes.", "",
+             "## With and without each effect", "",
+             "| " + " | ".join(h for _, h in REALISM_COLUMNS) + " |",
+             "|" + "|".join("---" if k in ("variant", "costs", "complete") else "---:" for k, _ in REALISM_COLUMNS) + "|"]
+    for r in table.to_dict("records"):
+        lines.append("| " + " | ".join(_fmt(k, r[k]) for k, _ in REALISM_COLUMNS) + " |")
+    incomplete = table[~table.complete.astype(bool)]
+    if len(incomplete):
+        lines += ["", "**Incomplete rows** (the ledger stopped at an issue; their metrics cover fewer sessions): "
+                  + ", ".join(incomplete.variant) + "."]
+    lines += ["", "## What each effect is", ""] + [f"- **{k}**: {v}" for k, v in REALISM_EFFECTS]
+    if e["max_volume_share"] is not None:
+        lines += ["", f"## Capacity flags (baseline fills, above {e['max_volume_share']:g} x volume)", ""]
+        if len(flags):
+            shown = flags.head(CAPACITY_LISTED)
+            lines += ["| Date | Symbol | Side | Units | Volume | Units / volume |", "|---|---|---|---:|---:|---:|"]
+            lines += [f"| {_d(f.date)} | {f.symbol} | {f.side} | {abs(f.quantity_change):,.2f} | {f.volume:,.0f} | "
+                      f"{f.volume_share * 100:.2f}% |" for f in shown.itertuples()]
+            if len(flags) > len(shown):
+                lines.append(f"\n{len(flags) - len(shown)} more flagged baseline trades not listed.")
+        else:
+            lines.append("No baseline trade exceeded the share.")
+    lines += ["", "## Caveats", ""] + [f"- {c}" for c in table.attrs.get("caveats", [])]
+    lines += [f"- {t}" for t in KNOWN_LIMITATIONS[1:]]  # limitation 1 (settlement) is a row above
+    lines += ["", DISCLAIMER, ""]
+    return "\n".join(lines)
+
+
+def realism(run_id: str, start: str = REALISM_START, fill: str = "open", slippage_bps=(),
+            max_volume_share: float | None = None, rates_path: Path | str | None = None, root: Path = lr.ROOT,
+            raw_dir: Path = lr.RAW, data_version: str = "v2", argv: list[str] | None = None) -> Path:
+    """Write runs/<run_id>/{realism.csv, REALISM.md, manifest.json}. Refuses before writing anything if the
+    folder exists, an input hash differs from docs/DATA_MANIFEST.md, an effect value is invalid, the charges
+    table fails to load or does not cover the window, or no review executes on or after ``start``."""
+    from bam.engine import charges
+    from bam.engine.costs import STOCK_COST_PER_SIDE
+    from bam.engine.realism import capacity_flags, variants, with_and_without
+
+    started = datetime.now().isoformat(timespec="seconds")
+    run_dir = new_run_dir(run_id, root / "runs")
+    inputs = verify_inputs(realism_input_paths(raw_dir), lr.manifest_hashes(), root)
+    rates = rates_info = None
+    if rates_path is not None:
+        rates_path = Path(rates_path)
+        try:
+            rates = charges.load_rates(rates_path)
+        except charges.ChargesTableError as e:
+            raise SystemExit(f"Refusing to run realism: {e}")
+        rates_info = {"path": _rel(rates_path, root), "sha256": lr.sha256(rates_path),
+                      "span": [str(rates.start), str(rates.end)]}
+    try:
+        planned = variants(slippage_bps, rates, None, max_volume_share)
+    except ValueError as e:
+        raise SystemExit(f"Refusing to run realism: {e}")
+    git = lr.git_state()
+    prices, signals, actions = load_realism_inputs(raw_dir, data_version)
+    exec_dates = signals.execution_date[signals.execution_date >= pd.Timestamp(start)]
+    if exec_dates.empty:
+        raise SystemExit(f"Refusing to run realism: no review executes on or after {start}")
+    if rates is not None and not rates.start <= exec_dates.min().date() <= exec_dates.max().date() <= rates.end:
+        raise SystemExit(f"Refusing to run realism: the charges table covers {rates.start}..{rates.end}, but the "
+                         f"window's execution dates run {_d(exec_dates.min())}..{_d(exec_dates.max())}")
+    results: dict = {}
+    table = with_and_without(prices, signals, actions, STOCK_COST_PER_SIDE, fill, start,
+                             slippage_bps=slippage_bps, max_volume_share=max_volume_share, rates=rates,
+                             results=results)
+    if verify_inputs(realism_input_paths(raw_dir), lr.manifest_hashes(), root) != inputs:
+        raise InputHashError("inputs changed during the realism run; nothing written")
+    if rates_info and lr.sha256(rates_path) != rates_info["sha256"]:
+        raise InputHashError("the charges table changed during the realism run; nothing written")
+    run_dir.mkdir(parents=True, exist_ok=False)
+    table.to_csv(run_dir / "realism.csv", index=False)
+    manifest = {
+        "run_id": run_id, "command": "bam " + " ".join(argv or ["realism", "--run-id", run_id]),
+        "kind": "bam realism", "started": started, "finished": datetime.now().isoformat(timespec="seconds"),
+        "git": git, "python": sys.version.split()[0], "platform": platform.platform(),
+        "packages": {"pandas": pd.__version__, "numpy": np.__version__},
+        "inputs": inputs, "inputs_checked_against": "docs/DATA_MANIFEST.md", "data_version": data_version,
+        "corrections": ([{"path": store.ENTITLEMENT_CORRECTIONS.relative_to(lr.ROOT).as_posix(),
+                          "sha256": lr.sha256(store.ENTITLEMENT_CORRECTIONS)}] if data_version == "v2" else []),
+        "effects": {"start": start, "fill": fill, "stock_cost_per_side": STOCK_COST_PER_SIDE,
+                    "slippage_bps": [float(b) for b in slippage_bps], "max_volume_share": max_volume_share,
+                    "variants": [{"variant": n, "settlement": e.settlement, "whole_shares": e.whole_shares,
+                                  "costs": c, "slippage_bps": float(e.slippage_bps),
+                                  "max_volume_share": e.max_volume_share} for n, e, c in planned]},
+        "rates": rates_info,
+        "caveats": table.attrs["caveats"],
+    }
+    (run_dir / "REALISM.md").write_text(build_realism_report(table, capacity_flags(results["baseline"]), manifest),
+                                        encoding="utf-8")
+    manifest["outputs"] = [{"path": p.name, "sha256": lr.sha256(p)} for p in sorted(run_dir.iterdir()) if p.is_file()]
+    manifest["disclaimer"] = DISCLAIMER
+    (run_dir / "manifest.json").write_text(json.dumps(manifest, indent=2, default=_json_default), encoding="utf-8")
+    return run_dir
+
+
 def _date_arg(s: str) -> str:
     try:
         return datetime.strptime(s, "%Y-%m-%d").strftime("%Y-%m-%d")
@@ -503,7 +688,31 @@ def main(argv: list[str] | None = None) -> int:
     ar.add_argument("--snapshot-run-id", required=True, help="a bam snapshot folder under runs/")
     ar.add_argument("--dry-run", action="store_true",
                     help="fixed brief built from the findings: no model call, no API credits")
+    rl = sub.add_parser("realism", help="Phase E with/without table (sensitivity only), into a new runs/<run_id>/")
+    rl.add_argument("--start", type=_date_arg, default=REALISM_START,
+                    help=f"first execution date on or after this (default {REALISM_START})")
+    rl.add_argument("--fill", choices=("open", "close"), default="open", help="open (frozen rule) or close")
+    rl.add_argument("--slippage-bps", type=float, nargs="+", default=[], metavar="N",
+                    help="one slippage row per value, in basis points (e.g. 5 10 25)")
+    rl.add_argument("--max-volume-share", type=float, default=None, metavar="X",
+                    help="flag trades above X x that day's volume, 0 < X <= 1 (flag only)")
+    rl.add_argument("--rates", type=Path, default=None, metavar="PATH",
+                    help="E2 charges table; adds the real_charges and all_effects rows")
+    rl.add_argument("--data-version", choices=store.DATA_VERSIONS, default=store.DATA_VERSION,
+                    help="v2 (default): legacy inputs + A9c corrections; v1: legacy inputs")
+    rl.add_argument("--run-id", default=None, help="folder name under runs/ (default realism_<time>)")
     args = ap.parse_args(argv)
+    if args.command == "realism":
+        run_id = args.run_id or lr.default_run_id("realism")
+        out = realism(run_id, args.start, args.fill, args.slippage_bps, args.max_volume_share, args.rates,
+                      data_version=args.data_version, argv=argv)
+        table = pd.read_csv(out / "realism.csv")
+        print(f"Wrote {out}")
+        for r in table.itertuples():
+            print(f"{r.variant}: CAGR {r.cagr * 100:.2f}%, max drawdown {r.max_drawdown * 100:.2f}%, "
+                  f"end value {r.end_value:,.2f}{'' if r.complete else ' (INCOMPLETE)'}")
+        print(DISCLAIMER)
+        return 0 if table.complete.all() else 1
     if args.command == "agents":
         from bam.agents import orchestrator
         out = orchestrator.run_daily(args.snapshot_run_id, dry_run=args.dry_run)

@@ -14,6 +14,11 @@ Effects:
   the remaining position down to whole shares, so positions stay whole. Leftover rupees stay in cash.
 - ``cost_fn`` (limitation 3): ``cost_fn(side, value, date, symbol)`` returns the rupee cost of one trade
   and replaces the proportional ``rate`` (side is 'buy' or 'sell', value the traded rupees).
+- ``slippage_bps`` (limitation 2, E3): buys fill at the execution price x (1 + bps / 10^4) and sales at
+  x (1 - bps / 10^4); the execution price is the open, or the close with ``fill="close"``. Sizing pays for
+  the slippage, so cash never goes negative. Positions are still valued at the unslipped price.
+- ``max_volume_share`` (limitation 2, E3): flag only. A trade whose units exceed this share of that day's
+  volume is flagged in ``effects_log``; the fill is never changed.
 
 Copied, not reused: the day loop of ``run_ledger``, because the effects act inside it (between sizing and
 filling, and on cash between sessions). Corporate actions, refusals and arithmetic order are kept line for
@@ -33,6 +38,7 @@ import numpy as np
 import pandas as pd
 
 from bam.analytics import metrics
+from bam.engine import charges
 from bam.engine.ledger import (BISECTION_STEPS, DUST, INITIAL_CAPITAL, LedgerResult, PriceTables,
                                equal_weight_target_value, targets_by_execution_date)
 
@@ -41,8 +47,13 @@ from bam.engine.ledger import (BISECTION_STEPS, DUST, INITIAL_CAPITAL, LedgerRes
 SAME_DAY_CREDIT = (("1900-01-01", 0.80), ("2024-10-07", 1.00))
 SHORTFALL_TOL = 1e-6  # rupees; a buy need above usable cash by less than this is not scaled
 
+BPS = 1e4  # basis points per unit
+# E1 columns, then E3's: rupees lost to slippage, that day's volume, units / volume and the capacity flag.
+# ``price`` is the fill price (after slippage) for a trade, the unslipped execution price otherwise.
 EFFECTS_LOG_COLUMNS = ["date", "symbol", "side", "intended_change", "quantity_change", "price", "notional",
-                       "cost", "settlement_scale", "rounding_value", "traded"]
+                       "cost", "settlement_scale", "rounding_value", "traded", "slippage", "volume",
+                       "volume_share", "capacity_flag"]
+CAPACITY_COLUMNS = ["date", "symbol", "side", "quantity_change", "volume", "volume_share"]
 SETTLEMENT_LOG_COLUMNS = ["date", "same_day_credit", "sale_value", "usable", "buy_need", "scale", "shortfall",
                           "held_to_next_session"]
 
@@ -55,6 +66,17 @@ class Effects:
     settlement: bool = False
     whole_shares: bool = False
     cost_fn: CostFn | None = None
+    slippage_bps: float = 0.0                # >= 0; 0 = fill at the execution price (E1)
+    max_volume_share: float | None = None    # in (0, 1]; None = no capacity flags
+
+    def __post_init__(self):
+        bps = self.slippage_bps
+        if isinstance(bps, bool) or not isinstance(bps, (int, float)) or not 0 <= bps < BPS:
+            raise ValueError(f"slippage_bps must be a number in [0, {BPS:g}), not {bps!r}")
+        share = self.max_volume_share
+        if share is not None and (isinstance(share, bool) or not isinstance(share, (int, float))
+                                  or not 0 < share <= 1):
+            raise ValueError(f"max_volume_share must be None or a number in (0, 1], not {share!r}")
 
 
 @dataclass
@@ -88,6 +110,27 @@ def _cost_of(rate: float, cost_fn: CostFn | None) -> CostFn:
 
 def _side(change: float) -> str:
     return "buy" if change > 0 else "sell"
+
+
+def fill_price(px: float, change: float, slippage_bps: float) -> float:
+    """Execution price after slippage: a buy (``change > 0``) pays ``bps`` more, a sale gets ``bps`` less.
+    Exactly ``px`` when ``slippage_bps`` is 0, so E1 results are unchanged."""
+    if not slippage_bps:
+        return px
+    return px * (1 + slippage_bps / BPS) if change > 0 else px * (1 - slippage_bps / BPS)
+
+
+def _sizing_cost(cost_of: CostFn, slippage_bps: float) -> CostFn:
+    """Cost of a trade of ``value`` rupees at the unslipped price: its slippage plus ``cost_of`` on the
+    rupees actually traded at the fill price (used to size the rebalance so slippage is paid from wealth)."""
+    if not slippage_bps:
+        return cost_of
+    b = slippage_bps / BPS
+
+    def cost(side, value, dt, symbol):
+        filled = value * (1 + b) if side == "buy" else value * (1 - b)
+        return value * b + cost_of(side, filled, dt, symbol)
+    return cost
 
 
 def target_value_with_cost_fn(wealth: float, old: dict[str, float], selected: list[str], symbols: list[str],
@@ -151,6 +194,10 @@ def run_ledger_realistic(prices: PriceTables, signals: pd.DataFrame, actions: pd
                          capital: float = INITIAL_CAPITAL) -> RealisticResult:
     """``run_ledger`` with the given effects. Arguments as for ``run_ledger``; ``rate`` is ignored for costs
     when ``effects.cost_fn`` is given. With ``Effects()`` the four frames and issues equal ``run_ledger``'s.
+
+    With ``slippage_bps`` the rebalance is sized at the unslipped price with each trade's slippage counted
+    as a cost (``_sizing_cost``); the trade then fills at ``fill_price``, and ``trades.price`` and
+    ``notional`` are at that price. ``max_volume_share`` only sets ``effects_log.capacity_flag``.
     """
     if fill not in ("open", "close"):
         raise ValueError(f"fill must be 'open' or 'close', not {fill!r}")
@@ -162,6 +209,8 @@ def run_ledger_realistic(prices: PriceTables, signals: pd.DataFrame, actions: pd
     actions_by_date = {d: g for d, g in actions.groupby("date")}
     days = cl.index[cl.index >= signals.execution_date.min()]
     cost_of = _cost_of(rate, effects.cost_fn)
+    bps, max_share = effects.slippage_bps, effects.max_volume_share
+    sizing_cost = _sizing_cost(cost_of, bps)
 
     cash = capital
     units: dict[str, float] = {}
@@ -199,17 +248,17 @@ def run_ledger_realistic(prices: PriceTables, signals: pd.DataFrame, actions: pd
                 break
             old = {s: units.get(s, 0.0) * px[s] for s in symbols}
             wealth = cash + sum(old.values())
-            if effects.cost_fn is None:
+            if effects.cost_fn is None and not bps:
                 target_value = equal_weight_target_value(wealth, old, selected, symbols, rate)
             else:
-                target_value = target_value_with_cost_fn(wealth, old, selected, symbols, cost_of, dt)
+                target_value = target_value_with_cost_fn(wealth, old, selected, symbols, sizing_cost, dt)
             new = {s: target_value / len(selected) / px[s] for s in selected}
             intended = {s: new.get(s, 0) - units.get(s, 0) for s in symbols}
 
             scale = 1.0
-            if effects.settlement:
-                buys = {s: c * px[s] for s, c in intended.items() if c * px[s] >= DUST}
-                sales = {s: -c * px[s] for s, c in intended.items() if -c * px[s] >= DUST}
+            if effects.settlement:  # cash needed and credited at the fill price (after slippage)
+                buys = {s: c * fill_price(px[s], c, bps) for s, c in intended.items() if c * px[s] >= DUST}
+                sales = {s: -c * fill_price(px[s], c, bps) for s, c in intended.items() if -c * px[s] >= DUST}
                 info = settlement_scale(cash, buys, sales, same_day_credit(dt), cost_of, dt)
                 settlement_log.append({"date": dt, **info})
                 scale = info["scale"]
@@ -229,30 +278,40 @@ def run_ledger_realistic(prices: PriceTables, signals: pd.DataFrame, actions: pd
                         new[s] = float(math.floor(new[s]))
 
             def rounding(s, change):  # rupees left in (or added to) cash by whole-share rounding
-                return abs(planned[s] - change) * px[s] if effects.whole_shares else 0.0
+                return (abs(planned[s] - change) * fill_price(px[s], intended[s], bps)
+                        if effects.whole_shares else 0.0)
 
             for s in symbols:
                 change = new.get(s, 0) - units.get(s, 0)
                 logged = abs(intended[s] * px[s]) >= DUST
+                volume = float(vol.loc[dt, s])
                 if abs(change * px[s]) < DUST:
                     if logged:
                         effects_log.append({"date": dt, "symbol": s, "side": _side(intended[s]),
                                             "intended_change": intended[s], "quantity_change": 0.0, "price": px[s],
                                             "notional": 0.0, "cost": 0.0,
                                             "settlement_scale": scale if intended[s] > 0 else 1.0,
-                                            "rounding_value": rounding(s, change), "traded": False})
+                                            "rounding_value": rounding(s, change), "traded": False,
+                                            "slippage": 0.0, "volume": volume, "volume_share": 0.0,
+                                            "capacity_flag": False})
                     continue
-                notional = change * px[s]
+                price = fill_price(px[s], change, bps)
+                notional = change * price
                 cost = cost_of(_side(notional), abs(notional), dt, s)
                 cash -= notional + cost
                 day_cost += cost
                 turnover += abs(notional)
-                trades.append({"date": dt, "symbol": s, "quantity_change": change, "price": px[s],
+                trades.append({"date": dt, "symbol": s, "quantity_change": change, "price": price,
                                "notional": notional, "cost": cost})
+                # Capacity: flag only, the fill above is never changed (volume > 0 is checked before trading).
+                share = abs(change) / volume
                 effects_log.append({"date": dt, "symbol": s, "side": _side(notional), "intended_change": intended[s],
-                                    "quantity_change": change, "price": px[s], "notional": notional, "cost": cost,
+                                    "quantity_change": change, "price": price, "notional": notional, "cost": cost,
                                     "settlement_scale": scale if intended[s] > 0 else 1.0,
-                                    "rounding_value": rounding(s, change), "traded": True})
+                                    "rounding_value": rounding(s, change), "traded": True,
+                                    "slippage": abs(change * (price - px[s])), "volume": volume,
+                                    "volume_share": share,
+                                    "capacity_flag": max_share is not None and abs(change) > max_share * volume})
             units = {s: q for s, q in new.items() if q != 0}
 
         # 3. Value at the close. As run_ledger.
@@ -280,28 +339,106 @@ VARIANTS = (("baseline", Effects()), ("settlement", Effects(settlement=True)),
 
 
 def effects_totals(result: RealisticResult) -> dict:
-    """Totals of one run's effects logs: costs, settlement shortfalls and rounding leftovers."""
+    """Totals of one run's effects logs: costs, settlement shortfalls, rounding leftovers, slippage and
+    capacity flags."""
     log, st = result.effects_log, result.settlement_log
     return {"trades": int(log.traded.sum()) if len(log) else 0,
             "total_cost": float(log.cost.sum()) if len(log) else 0.0,
             "shortfall_days": int((st.scale < 1.0).sum()) if len(st) else 0,
             "shortfall_total": float(st.shortfall.sum()) if len(st) else 0.0,
-            "rounding_cash_total": float(log.rounding_value.sum()) if len(log) else 0.0}
+            "rounding_cash_total": float(log.rounding_value.sum()) if len(log) else 0.0,
+            "slippage_total": float(log.slippage.sum()) if len(log) else 0.0,
+            "capacity_flags": int(log.capacity_flag.sum()) if len(log) else 0}
+
+
+def capacity_flags(result: RealisticResult) -> pd.DataFrame:
+    """The trades ``max_volume_share`` flagged: date, symbol, side, units (``quantity_change``), that day's
+    volume and units / volume. Empty when the flag was off or nothing exceeded it."""
+    log = result.effects_log
+    if not len(log):
+        return pd.DataFrame(columns=CAPACITY_COLUMNS)
+    return log.loc[log.capacity_flag.astype(bool), CAPACITY_COLUMNS].reset_index(drop=True)
+
+
+def _bps_label(bps: float) -> str:
+    return f"{float(bps):g}bps"
+
+
+def variants(slippage_bps=(), rates: charges.RateTable | None = None, cost_fn: CostFn | None = None,
+             max_volume_share: float | None = None) -> list[tuple[str, Effects, str]]:
+    """The ``with_and_without`` rows in their fixed order, as ``(name, effects, costs label)``:
+
+    - ``baseline``, ``settlement``, ``whole_shares``, ``both`` (E1);
+    - ``slippage_<N>bps`` for each value of ``slippage_bps``, in the order given;
+    - with ``rates`` (an E2 ``RateTable``): ``real_charges`` (``charges.cost_fn(rates)`` in place of the
+      proportional rate) and ``all_effects`` (settlement, whole shares and real charges), then
+      ``all_effects_slippage_<N>bps`` for each slippage value.
+
+    ``cost_fn`` applies to every row without ``real`` in its costs label; ``max_volume_share`` to every row
+    (flag only). ``rates`` and ``cost_fn`` together are refused: the rows would mix two cost models.
+    """
+    if rates is not None and cost_fn is not None:
+        raise ValueError("give rates or cost_fn, not both")
+    slippage_bps = list(slippage_bps)
+    labels = [_bps_label(b) for b in slippage_bps]
+    if len(set(labels)) != len(labels):
+        raise ValueError(f"slippage values repeat: {slippage_bps}")
+    costs = "proportional rate" if cost_fn is None else "cost_fn"
+    base = Effects(cost_fn=cost_fn, max_volume_share=max_volume_share)
+    out = [(name, replace(e, cost_fn=cost_fn, max_volume_share=max_volume_share), costs) for name, e in VARIANTS]
+    out += [(f"slippage_{label}", replace(base, slippage_bps=b), costs) for b, label in zip(slippage_bps, labels)]
+    if rates is not None:
+        real = charges.cost_fn(rates)
+        out.append(("real_charges", replace(base, cost_fn=real), "real charges table"))
+        every = replace(base, settlement=True, whole_shares=True, cost_fn=real)
+        out.append(("all_effects", every, "real charges table"))
+        out += [(f"all_effects_slippage_{label}", replace(every, slippage_bps=b), "real charges table")
+                for b, label in zip(slippage_bps, labels)]
+    return out
+
+
+def realism_caveats(rates: charges.RateTable | None = None, max_volume_share: float | None = None,
+                    slippage_bps=()) -> list[str]:
+    """Caveats for a ``with_and_without`` table with these options."""
+    out = ["Sensitivity only: the baseline row is the frozen rules, and the protected numbers are unchanged. "
+           "Each other row switches simplifications off (docs/STRATEGY_RULES.md section 4).",
+           "Cash dividends are credited on the ex-date in every row."]
+    if rates is None:
+        out.append("No charges table was given (--rates), so the 'real_charges' and 'all_effects' rows are left "
+                   "out; every row uses the proportional stock cost.")
+    else:
+        out.append(f"Real charges from {rates.path.name} ({rates.start}..{rates.end}); exact rupees, no "
+                   "contract-note rounding; DP charged once per sell trade (bam.engine.charges.cost_fn).")
+    if slippage_bps:
+        out.append("Slippage is a flat assumption in basis points on every trade (buys pay more, sales get less), "
+                   "not measured from order books.")
+    if max_volume_share is None:
+        out.append("Capacity not checked: no --max-volume-share given.")
+    else:
+        out.append(f"Capacity flags mark trades above {max_volume_share:g} x that day's volume. Flags only: the "
+                   "fills are not changed, so a flagged trade may not have been fillable at that price.")
+    return out
 
 
 def with_and_without(prices: PriceTables, signals: pd.DataFrame, actions: pd.DataFrame, rate: float,
                      fill: str = "open", start: str | pd.Timestamp | None = None, *,
-                     cost_fn: CostFn | None = None, capital: float = INITIAL_CAPITAL) -> pd.DataFrame:
-    """One row per variant (baseline, settlement, whole_shares, both), in that order.
+                     cost_fn: CostFn | None = None, capital: float = INITIAL_CAPITAL,
+                     slippage_bps=(), max_volume_share: float | None = None,
+                     rates: charges.RateTable | None = None, results: dict | None = None) -> pd.DataFrame:
+    """One row per variant, in the fixed order of ``variants``: baseline, settlement, whole_shares, both,
+    then the slippage rows, then (with ``rates``) the real-charges rows.
 
     Columns: CAGR, max drawdown and end value from ``bam.analytics.metrics``, the change in CAGR against the
-    baseline row, completeness, and each variant's effects-log totals. ``cost_fn``, when given, applies to
-    every row (the baseline row is then the frozen ledger with that cost function).
+    baseline row, completeness, each variant's effects-log totals, its costs label and slippage. ``cost_fn``,
+    when given, applies to every row (the baseline row is then the frozen ledger with that cost function).
+    ``table.attrs["caveats"]`` holds ``realism_caveats``. Pass a dict as ``results`` to get each variant's
+    ``RealisticResult`` by name.
     """
     rows = []
-    for name, effects in VARIANTS:
-        r = run_ledger_realistic(prices, signals, actions, rate, replace(effects, cost_fn=cost_fn), fill, start,
-                                 capital)
+    for name, effects, costs in variants(slippage_bps, rates, cost_fn, max_volume_share):
+        r = run_ledger_realistic(prices, signals, actions, rate, effects, fill, start, capital)
+        if results is not None:
+            results[name] = r
         row = {"variant": name, "complete": r.complete, "issues": len(r.issues), "sessions": len(r.daily)}
         if len(r.daily):
             s = metrics.nav_summary(r.daily, capital)
@@ -309,7 +446,8 @@ def with_and_without(prices: PriceTables, signals: pd.DataFrame, actions: pd.Dat
                        end_value=s["final_wealth"])
         else:
             row.update(start=None, end=None, cagr=np.nan, max_drawdown=np.nan, end_value=np.nan)
-        rows.append({**row, **effects_totals(r)})
+        rows.append({**row, **effects_totals(r), "costs": costs, "slippage_bps": float(effects.slippage_bps)})
     table = pd.DataFrame(rows)
     table.insert(table.columns.get_loc("cagr") + 1, "cagr_change", table.cagr - table.cagr.iloc[0])
+    table.attrs["caveats"] = realism_caveats(rates, max_volume_share, slippage_bps)
     return table
