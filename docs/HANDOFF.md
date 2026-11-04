@@ -4,6 +4,41 @@ Newest entry first. Each entry: what changed, what was checked, what remains.
 
 ---
 
+## 4 Nov 2026 — T2 CI verified and merged: fast suite on every push
+
+Cloud branch `t2-ci` (`7c509fe`) merged into `main`. The full handoff is in `docs/handoffs/T2.md`. The branch added only `.github/workflows/tests.yml` and its handoff.
+
+### The workflow (`.github/workflows/tests.yml`)
+
+| Setting | Value |
+|---|---|
+| Triggers | push to any branch; pull requests to `main` |
+| Runner | `ubuntu-latest`, Python 3.12 |
+| Install | pip cache keyed on `requirements.txt` |
+| Command | `python -m pytest -p no:cacheprovider -m "not golden" -q` |
+| Permissions | `contents: read`; checkout with `persist-credentials: false` |
+| Secrets, Kite, API keys | none |
+| Action versions | pinned to full commit SHAs (checkout v7.0.1, setup-python v7.1.0) |
+| Superseded runs | cancelled |
+| Time limit | 30 minutes |
+
+Golden tests skip because `data/raw/legacy` is not in Git and is never uploaded.
+
+### What was checked
+
+| Check | Result |
+|---|---|
+| Review: secrets, data uploads, write permissions, network steps other than pip | none |
+| First run on the branch, reported by the cloud session | run 41936202957 on `5e00732`: `success`, 1 min 32 s |
+| Action SHAs | they resolved and ran on GitHub. Not checked against the release tags from this PC, because `gh` is not installed. |
+
+### Owner decisions open
+
+- Should Dependabot keep the pinned action SHAs up to date?
+- Should `main` require this check (branch protection, a GitHub setting)?
+
+---
+
 ## 4 Nov 2026 — G1 dashboard data builder verified and merged
 
 Cloud branch `g1-dashboard-data` (`c34b035`) merged into `main`. The full handoff is in `docs/handoffs/G1.md`.

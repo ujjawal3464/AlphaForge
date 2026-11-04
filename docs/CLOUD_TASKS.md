@@ -47,8 +47,8 @@ then fetches, reviews, verifies on real data, merges and pushes. A cloud session
 | D1 | Portfolio agent, deterministic part | Done (merged 4 Nov 2026) | `d1-portfolio` |
 | E3 | `bam realism` command, slippage and capacity flags | Done (merged 4 Nov 2026) | `e3-realism-cli` |
 | G1 | Dashboard v2 data builder (backtest pages) | Done (merged 4 Nov 2026) | `g1-dashboard-data` |
-| T1 | Faster snapshot golden test (same coverage) | Ready | `t1-fast-snapshot-golden` |
-| T2 | GitHub Actions: fast suite on every push | Ready | `t2-ci` |
+| T1 | Faster snapshot golden test (same coverage) | In progress (cloud) | `t1-fast-snapshot-golden` |
+| T2 | GitHub Actions: fast suite on every push | Done (merged 4 Nov 2026) | `t2-ci` |
 
 Statuses: Ready → In progress (cloud) → Review (local verification) → Done (merged), or Blocked (reason given).
 
