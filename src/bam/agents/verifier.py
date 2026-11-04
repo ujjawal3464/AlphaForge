@@ -1,16 +1,20 @@
-"""C5 Verifier, deterministic part: check findings that cite a local ``bam snapshot`` and the numbers in a brief.
+"""C5 Verifier, deterministic part: check findings that cite a local run file and the numbers in a brief.
 
 ARCHITECTURE §5.1: the Verifier checks every number and claim against the store and its sources, and blocks
 unsupported ones. This module does the checks that need no judgement. Findings that cite a web page or any
-other non-snapshot source stay ``pending`` for the LLM step that C7 adds.
+other source that is not a run file stay ``pending`` for the LLM step that C7 adds.
+
+A run file is ``runs/<id>/snapshot.json`` (``bam snapshot``, cited by the BAM Tracker) or, since D1,
+``runs/<id>/holdings.json`` (``portfolio.write_holdings_run``, cited by the Portfolio agent). Both are checked
+the same way, below; ``<file>`` is whichever one the finding cites.
 
 ``verify_run(store, run_id)``, for each ``pending`` finding of the run, in id order:
 
 1. **Wording** (every finding, whatever its source). A claim containing a ``BANNED_WORDS`` entry, matched as a
    whole word (or whole phrase) and case-insensitive, is rejected: ``banned wording: 'buy'``.
-2. **Snapshot source** (``sources.parse_snapshot_source_url`` returns a run id). All of these must hold:
-   ``runs/<id>/snapshot.json`` exists; its SHA-256 equals the ``snapshot.json`` entry of ``manifest.json``
-   ``outputs``; the pointer resolves; ``value == canonical_value(resolved)``; ``as_of == snapshot["as_of"]``.
+2. **Run-file source** (``sources.parse_run_source_url`` returns a run id). All of these must hold:
+   ``runs/<id>/<file>`` exists; its SHA-256 equals the ``<file>`` entry of ``manifest.json`` ``outputs``; the
+   pointer resolves; ``value == canonical_value(resolved)``; ``as_of == <file>["as_of"]``.
    Pass: ``verified``, note ``matches <source_url>``. Fail: ``rejected``, the note names each failed check.
    File and hash failures stop the checks: a file that fails its hash is not read.
 3. **Any other source:** left ``pending`` and counted under ``needs_source_check``.
@@ -34,8 +38,7 @@ from decimal import ROUND_HALF_EVEN, ROUND_HALF_UP, Decimal, InvalidOperation
 from pathlib import Path
 
 from bam.agents.findings import VERIFIER, FindingNotFoundError, FindingsStore
-from bam.agents.sources import (SNAPSHOT_FILE, PointerError, canonical_value, parse_snapshot_source_url,
-                                resolve_pointer)
+from bam.agents.sources import PointerError, canonical_value, parse_run_source_url, resolve_pointer
 from bam.agents.wording import BANNED_WORDS, DISCLAIMER
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -54,25 +57,26 @@ def banned_words_in(claim: str) -> list[str]:
 
 # --- verify_run ---------------------------------------------------------------------------------------
 
-class _Snapshot:
-    """One run folder's snapshot, loaded once per ``verify_run``: the parsed document or the reason it failed."""
+class _RunFile:
+    """One run file (``snapshot.json`` or ``holdings.json``), loaded once per ``verify_run``: the parsed document or
+    the reason it failed."""
 
-    def __init__(self, root: Path, run_id: str):
-        self.rel = f"runs/{run_id}/{SNAPSHOT_FILE}"
+    def __init__(self, root: Path, run_id: str, name: str):
+        self.rel = f"runs/{run_id}/{name}"
         self.doc, self.error = None, None
         runs = (root / "runs").resolve()
         folder = (runs / run_id).resolve()
         if folder.parent != runs:   # sources already refuses such ids; belt and braces
             self.error = f"file missing: {self.rel} is not a folder under runs/"
             return
-        path = folder / SNAPSHOT_FILE
+        path = folder / name
         if not path.is_file():
             self.error = f"file missing: {self.rel}"
             return
-        want = _manifest_hash(folder / MANIFEST_FILE)
+        want = _manifest_hash(folder / MANIFEST_FILE, name)
         if want is None:
             self.error = (f"hash mismatch: runs/{run_id}/{MANIFEST_FILE} is missing, unreadable or has no "
-                          f"{SNAPSHOT_FILE} entry in outputs")
+                          f"{name} entry in outputs")
             return
         got = hashlib.sha256(path.read_bytes()).hexdigest()
         if got != want:
@@ -84,21 +88,21 @@ class _Snapshot:
             self.error = f"file unreadable: {self.rel} is not valid JSON ({e})"
 
 
-def _manifest_hash(path: Path) -> str | None:
-    """The SHA-256 that ``manifest.json`` ``outputs`` records for ``snapshot.json``; None if there is none."""
+def _manifest_hash(path: Path, name: str) -> str | None:
+    """The SHA-256 that ``manifest.json`` ``outputs`` records for ``name``; None if there is none."""
     try:
         outputs = json.loads(path.read_text(encoding="utf-8")).get("outputs")
     except (OSError, UnicodeDecodeError, json.JSONDecodeError, AttributeError):
         return None
-    hashes = [o.get("sha256") for o in outputs or [] if isinstance(o, dict) and o.get("path") == SNAPSHOT_FILE]
+    hashes = [o.get("sha256") for o in outputs or [] if isinstance(o, dict) and o.get("path") == name]
     return hashes[0] if len(hashes) == 1 and isinstance(hashes[0], str) else None
 
 
-def _check_snapshot_finding(f: dict, run_id: str, pointer: str, snaps: dict, root: Path) -> list[str]:
-    """Failed-check notes for one snapshot-sourced finding; empty if it matches its source."""
-    if run_id not in snaps:
-        snaps[run_id] = _Snapshot(root, run_id)
-    snap = snaps[run_id]
+def _check_run_file_finding(f: dict, run_id: str, name: str, pointer: str, files: dict, root: Path) -> list[str]:
+    """Failed-check notes for one finding citing a run file; empty if it matches its source."""
+    if (run_id, name) not in files:
+        files[(run_id, name)] = _RunFile(root, run_id, name)
+    snap = files[(run_id, name)]
     if snap.error:
         return [snap.error]
     problems = []
@@ -123,17 +127,18 @@ def verify_run(store: FindingsStore, run_id: str, root: Path = ROOT) -> dict:
     second call on the same run changes nothing.
     """
     root = Path(root)
-    snaps: dict[str, _Snapshot] = {}
+    files: dict[tuple[str, str], _RunFile] = {}
     out = {"verified": 0, "rejected": 0, "needs_source_check": 0, "rejected_ids": []}
     for f in store.pending_for_verifier(run_id):
         problems = [f"banned wording: {w!r}" for w in banned_words_in(f["claim"])]
         try:
-            parsed = parse_snapshot_source_url(f["source_url"])
+            parsed = parse_run_source_url(f["source_url"])
         except (ValueError, PointerError) as e:
             parsed = None
-            problems.append(f"bad source: {f['source_url']!r} has the snapshot form but is invalid ({e})")
+            kind = "holdings" if "/holdings.json#" in f["source_url"] else "snapshot"
+            problems.append(f"bad source: {f['source_url']!r} has the {kind} form but is invalid ({e})")
         if parsed is not None:
-            problems += _check_snapshot_finding(f, *parsed, snaps, root)
+            problems += _check_run_file_finding(f, *parsed, files, root)
         if problems:
             store.set_verifier_status(f["id"], "rejected", "; ".join(problems), agent=VERIFIER)
             out["rejected"] += 1
@@ -141,7 +146,7 @@ def verify_run(store: FindingsStore, run_id: str, root: Path = ROOT) -> dict:
         elif parsed is not None:
             store.set_verifier_status(f["id"], "verified", f"matches {f['source_url']}", agent=VERIFIER)
             out["verified"] += 1
-        else:   # not a snapshot source: left pending for the source check in C7
+        else:   # not a run-file source: left pending for the source check in C7
             out["needs_source_check"] += 1
     return out
 
