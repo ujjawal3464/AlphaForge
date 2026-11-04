@@ -45,6 +45,7 @@ then fetches, reviews, verifies on real data, merges and pushes. A cloud session
 | E1 | Realism ledger: settlement and whole shares (sensitivity only) | Done (merged 4 Nov 2026) | `e1-realism-ledger` |
 | E2 | Equity delivery charges calculator (dated rate table) | Done (merged 4 Nov 2026) | `e2-charges` |
 | D1 | Portfolio agent, deterministic part | Done (merged 4 Nov 2026) | `d1-portfolio` |
+| E3 | `bam realism` command, slippage and capacity flags | Ready | `e3-realism-cli` |
 
 Statuses: Ready → In progress (cloud) → Review (local verification) → Done (merged), or Blocked (reason given).
 
@@ -245,3 +246,53 @@ Kite reads happen later, on the owner's PC.
 
 **Done when:** the fast suite passes and the handoff says what the local session needs for a live read: a Kite login,
 and the `get_holdings` call through the read-only allowlist.
+
+---
+
+## E3 — `bam realism` command, slippage and capacity flags
+
+Read `docs/handoffs/E1.md`, `docs/handoffs/E2.md`, `src/bam/engine/realism.py`, `src/bam/engine/charges.py` and
+`src/bam/cli.py` (`run`, `snapshot`). E1 measured settlement and whole shares. This task makes the measurement a
+reproducible run, and adds two more effects.
+
+**The frozen baseline stays untouched.**
+
+**Files:** `src/bam/engine/realism.py` (extend only; keep every existing behaviour and test),
+`src/bam/cli.py` (add the `realism` subcommand only), `tests/unit/test_realism.py` (add tests only),
+`tests/unit/test_realism_cli.py`, `tests/golden/test_realism_golden.py` (add tests only), `docs/handoff_E3.md`.
+
+**Build:**
+
+1. **Slippage.** Add `Effects.slippage_bps: float = 0.0`. Buys fill at `open × (1 + bps/10⁴)` and sells at
+   `open × (1 − bps/10⁴)`. Use close instead of open when `fill="close"`. 0 must equal E1 exactly. Record the
+   slippage in rupees in `effects_log`.
+2. **Capacity flag.** Add `Effects.max_volume_share: float | None = None`.
+   - When it is set, flag every trade whose units exceed `max_volume_share ×` that day's volume (from
+     `prices.volume`).
+   - **Flag only.** Never change the fill. The flags go to `effects_log` with symbol, date, units and volume.
+   - Missing or zero volume is already a refusal in the frozen ledger; keep it that way.
+3. **Charges.** `with_and_without` takes an optional `rates` (an E2 `RateTable`). When it is given, add the
+   variants "real charges" and "all effects" using `charges.cost_fn(rates)`. Without it, those rows are left out
+   and the table says so in a caveat. **Never use a made-up rate table outside the tests.**
+4. **`bam realism [--start 2022-01-01] [--fill open] [--slippage-bps N ...] [--max-volume-share X] [--rates PATH]
+   [--run-id NAME]`.** It writes `runs/<run_id>/`:
+   - `realism.csv`: the `with_and_without` table, with the slippage values given as separate rows;
+   - `REALISM.md`: the table, what each effect is, and the caveats, ending with the disclaimer;
+   - `manifest.json`: the same input-hash checks against `docs/DATA_MANIFEST.md` as `bam run`, plus the git state,
+     the effects and the rates file's SHA-256.
+
+   Refuse an existing folder and any input-hash mismatch, before writing anything. Default data version: v2.
+
+**Tests:**
+
+- Fast, synthetic:
+  - slippage 0 equals E1, and a non-zero value is checked by hand;
+  - capacity flags with no change to the fills;
+  - the `rates` rows present or absent;
+  - the CLI's folder contents, an existing-folder refusal and argument parsing, with the inputs mocked the way
+    `tests/unit/test_snapshot.py` does.
+- Golden (it skips in the cloud): `bam realism --run-id <tmp>` on real data, where the baseline row equals the
+  protected 28.82% / −22.75% / ₹33,90,302.50 (STRATEGY_RULES §3).
+
+**Done when:** the fast suite passes and the handoff gives the exact Windows commands, including one with
+`--slippage-bps 5 10 25 --max-volume-share 0.05`.
