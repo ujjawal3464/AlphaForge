@@ -76,4 +76,17 @@ Cloud tasks: briefs and status in `docs/CLOUD_TASKS.md`. Live-data and schedulin
 |---|---|---|
 | E1 | Realism ledger: settlement (80%→100% same-day credit, T+1), whole shares, cost hook; all-off = frozen ledger | Done 4 Nov 2026 (cloud; real-data golden 13/13; merged). Not yet in the CLI |
 | E2 | Charges calculator with a dated, sourced rate table (mechanism in the cloud; real rates sourced locally) | Mechanism done 4 Nov 2026 (cloud; merged). Real rate table not yet sourced |
-| E3 | `bam realism` run (with/without table, report, manifest); slippage; capacity flags | Ready (cloud) |
+| E3 | `bam realism` run (with/without table, report, manifest); slippage; capacity flags | In progress (cloud) |
+
+## Phase G — dashboard v2
+
+| # | Task | Status |
+|---|---|---|
+| G1 | Dashboard data builder: one hash-checked JSON from run folders (cloud); artifact page published locally | Ready (cloud) |
+
+## Test and tooling
+
+| # | Task | Status |
+|---|---|---|
+| T1 | Snapshot golden test from ~46 min to under 5, same 259 × v1/v2 coverage | Ready (cloud) |
+| T2 | GitHub Actions running the fast suite on every push (no data, no secrets) | Ready (cloud) |

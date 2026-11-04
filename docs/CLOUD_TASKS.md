@@ -45,7 +45,10 @@ then fetches, reviews, verifies on real data, merges and pushes. A cloud session
 | E1 | Realism ledger: settlement and whole shares (sensitivity only) | Done (merged 4 Nov 2026) | `e1-realism-ledger` |
 | E2 | Equity delivery charges calculator (dated rate table) | Done (merged 4 Nov 2026) | `e2-charges` |
 | D1 | Portfolio agent, deterministic part | Done (merged 4 Nov 2026) | `d1-portfolio` |
-| E3 | `bam realism` command, slippage and capacity flags | Ready | `e3-realism-cli` |
+| E3 | `bam realism` command, slippage and capacity flags | In progress (cloud) | `e3-realism-cli` |
+| G1 | Dashboard v2 data builder (backtest pages) | Ready | `g1-dashboard-data` |
+| T1 | Faster snapshot golden test (same coverage) | Ready | `t1-fast-snapshot-golden` |
+| T2 | GitHub Actions: fast suite on every push | Ready | `t2-ci` |
 
 Statuses: Ready → In progress (cloud) → Review (local verification) → Done (merged), or Blocked (reason given).
 
@@ -296,3 +299,106 @@ reproducible run, and adds two more effects.
 
 **Done when:** the fast suite passes and the handoff gives the exact Windows commands, including one with
 `--slippage-bps 5 10 25 --max-volume-share 0.05`.
+
+---
+
+## G1 — Dashboard v2 data builder (backtest pages)
+
+Read `docs/ARCHITECTURE.md` §4 (result formats), `docs/TASKS.md` Phase G, `src/bam/cli.py` (`run`, `snapshot`,
+`agents`), and `docs/handoffs/C7.md`.
+
+The dashboard itself is a claude.ai artifact that the local session publishes. **This task builds only the data it
+reads:** one deterministic JSON file built from existing run folders. No HTML, no network, and no new numbers: every
+value is copied from a run output, with its source.
+
+**Files:** `src/bam/report/dashboard_data.py`, `tests/unit/test_dashboard_data.py`, `docs/handoff_G1.md`.
+
+**Build:**
+
+1. **`build_dashboard_data(root=ROOT, bam_run_id=None, snapshot_run_id=None, agents_run_id=None) -> dict`.** Each
+   `None` means the latest run of that kind.
+   - Kinds are told apart by `manifest.json` `kind` or `command`, never by folder name alone. Check how each command
+     writes its manifest.
+   - Every input file is hash-checked against its manifest's `outputs`. A mismatch leaves that section out, with a
+     caveat; it is never silently included.
+2. **Sections:**
+   - `overview`: the protected headline numbers from `bam run`'s `result.json`, with their pointers.
+   - `nav`: the daily NAV series for the headline cohort.
+   - `cash_intervals`: entry and re-entry dates, each interval's parking return.
+   - `runs`: run id, kind, as_of or date range, git commit, data version.
+   - `today`: from the latest snapshot. Breadth, its six components, gate, state, next review, candidates.
+   - `brief`: from the latest agents run. Brief text, status, findings counts and usage totals. A blocked brief shows
+     as blocked, with its problems.
+
+   Every number is accompanied by `source` (`runs/<id>/<file>#<pointer>`) and `as_of`.
+3. **`write_dashboard_data(path, data)`** writes sorted-key JSON. It refuses to overwrite unless `overwrite=True`, and
+   refuses to write outside `runs/`.
+4. **The disclaimer is the last field.**
+
+**Tests (fast, synthetic):**
+
+- Build fake run folders in `tmp_path` that copy the real manifest and result shapes. Read the code to get them
+  right.
+- Latest-run selection.
+- A hash mismatch drops the section and adds a caveat.
+- A missing kind gives an empty section and a caveat.
+- Every number has a source and an as_of.
+- The output is deterministic.
+- Nothing outside the output file is written.
+
+**Done when:** the fast suite passes and the handoff shows the JSON's shape plus the exact local command to build it
+from the real `runs/`.
+
+---
+
+## T1 — Faster snapshot golden test (same coverage)
+
+`tests/golden/test_snapshot_golden.py` takes about 46 minutes on the owner's PC (8 tests, 259 reviews × v1/v2), so
+it's rarely run. Make it fast **without weakening it**: every review date must still be checked in both data versions,
+against `build_signals_from_store`.
+
+**Files:** `tests/golden/test_snapshot_golden.py`, `src/bam/analytics/snapshot.py` (add helpers only;
+`build_snapshot`'s output must not change for any input), `tests/unit/test_snapshot.py` (add tests only),
+`docs/handoff_T1.md`.
+
+**Approach (your choice; explain it):**
+
+- Profile where the time goes, using the synthetic market, and report it.
+- A likely route: compute the frozen indicator frames once per data version on the full inputs, then cut them per
+  date.
+  - That is only valid where the indicators are causal. A10 proved they are for the real data, but **a snapshot built
+    from cut inputs is still the reference.**
+  - So:
+    - add a fast path such as `build_snapshots(inputs, dates, …)`;
+    - add a unit test showing it equals `build_snapshot` for every date of the synthetic market, including planted
+      future data;
+    - keep a sample of real dates, at least 12, going through the slow `build_snapshot` in the golden test.
+- Target: under 5 minutes locally. The cloud can only time the synthetic market, so say what you expect on real data.
+
+**Done when:** the fast suite passes. The handoff gives the Windows command and the before/after timing on synthetic
+data. The local session will time it on real data.
+
+---
+
+## T2 — GitHub Actions: run the fast suite on every push
+
+There is no CI. Add a workflow that runs the fast suite on pushes to any branch and on pull requests to `main`.
+
+**Files:** `.github/workflows/tests.yml`, `docs/handoff_T2.md`.
+
+**Build:**
+
+1. **Runner and Python:** `ubuntu-latest`, Python 3.12. `pip install -r requirements.txt`. Use the pip cache keyed
+   on `requirements.txt`.
+2. **Command:** `python -m pytest -p no:cacheprovider -m "not golden" -q`.
+   - `tests/conftest.py` already creates `runs/`.
+   - Golden tests skip without `data/raw/legacy`, which is not in Git and must never be uploaded.
+3. **Permissions and secrets:** `permissions: contents: read`. No secrets. No Kite, no API keys, no network steps
+   beyond pip.
+4. **Supply chain:** pin the actions to full commit SHAs, with the version in a comment.
+5. **Cancellation:** cancel superseded runs on the same branch.
+
+**Checks:** run the same command locally in the cloud session. The workflow itself only runs once the branch is
+pushed, so report the result of that first run if you can see it.
+
+**Done when:** the branch's first workflow run is green, or the handoff says why it couldn't be observed.
