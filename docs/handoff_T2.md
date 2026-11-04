@@ -37,10 +37,14 @@ without `data/raw/legacy`, which is not in Git and is not uploaded.
   `python -m pytest -p no:cacheprovider -m "not golden" -q` → **1069 passed, 200 deselected, 1 xfailed in 47.46 s**.
   The xfail is the known A10 close-fill guard gap (`test_close_fill_with_no_close_that_day_is_not_filled`).
 - No test fails on `main` without this change.
+- **First CI run, green:** [run 41936202957](https://github.com/ujjawal3464/AlphaForge/actions/runs/41936202957)
+  on commit `5e00732` (push to `t2-ci`), conclusion `success`. Job `fast-suite` took 1 min 32 s in total: install
+  16 s (cold pip cache), fast suite 64 s. Every step succeeded.
 
 ## What wasn't checked
 
-- The first workflow run's result: see the note at the end (filled in after the push if visible).
+- The cache hit on the second run, and cancellation of a superseded run, were not watched closely; the config is
+  standard, and the commit that adds this note starts a second run.
 - Windows/3.13 is the owner's local setup; CI uses 3.12 as the task asks. Both pass the fast suite.
 
 ## Open questions for the owner
