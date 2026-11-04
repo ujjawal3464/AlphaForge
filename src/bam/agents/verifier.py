@@ -19,7 +19,8 @@ It writes only through ``store.set_verifier_status(..., agent="verifier")`` and 
 
 ``brief_numbers_supported(brief_text, store, run_id)`` returns the problems with a brief; an empty list is a
 pass. A brief cites findings as ``[F<id>]``; every number in a sentence must match a verified finding of the
-run cited in that same sentence (rules in its docstring).
+run cited in that same sentence (rules in its docstring). ``brief_claims_cited`` adds the rules for sentences
+without numbers: each one cites a finding, and a sentence that reads as an alert cites a BAM Tracker alert.
 
 Research only, not investment advice.
 """
@@ -35,7 +36,7 @@ from pathlib import Path
 from bam.agents.findings import VERIFIER, FindingNotFoundError, FindingsStore
 from bam.agents.sources import (SNAPSHOT_FILE, PointerError, canonical_value, parse_snapshot_source_url,
                                 resolve_pointer)
-from bam.agents.wording import BANNED_WORDS
+from bam.agents.wording import BANNED_WORDS, DISCLAIMER
 
 ROOT = Path(__file__).resolve().parents[3]
 MANIFEST_FILE = "manifest.json"
@@ -251,4 +252,47 @@ def brief_numbers_supported(brief_text: str, store: FindingsStore, run_id: str) 
             if not any(number_matches(shown, dec, pct, v) for v in values):
                 problems.append(f"sentence {n}: {text} does not match any verified finding cited in it "
                                 f"({', '.join(f'F{i}' for i in ids)})")
+    return problems
+
+
+ALERT_PREFIX = "Alert:"   # BAM Tracker alert findings start their claim with this (bam_tracker.state_change_alerts)
+# A brief sentence that reads as an alert: it starts with the word "alert" (any case, any punctuation after it).
+_ALERT_SENTENCE = re.compile(r"^\W*alert\b", re.IGNORECASE)
+
+
+def strip_disclaimer(text: str) -> str:
+    """``text`` without the disclaimer. The brief template adds it once, so the model's own copy is dropped."""
+    return "\n".join(line for line in (text or "").replace(DISCLAIMER, "").splitlines() if line.strip())
+
+
+def brief_claims_cited(brief_text: str, store: FindingsStore, run_id: str) -> list[str]:
+    """Problems with the claims in a brief that ``brief_numbers_supported`` does not cover; empty is a pass.
+
+    The disclaimer is ignored. Per sentence (``split_sentences``):
+
+    - A sentence with no number and no ``[F<id>]`` is a problem: every statement in a brief cites the finding it
+      comes from, not only the ones with numbers. (A sentence with an uncited number is already reported by
+      ``brief_numbers_supported``, so it is not reported again here.)
+    - A sentence that starts with the word "alert" must cite a verified finding of the run whose claim starts
+      ``Alert:``. Only the BAM Tracker makes alerts; a brief may report them, not invent them.
+
+    Validity of each cited id (exists, this run, verified) is ``brief_numbers_supported``'s check.
+    """
+    problems = []
+    for n, sentence in enumerate(split_sentences(strip_disclaimer(brief_text)), 1):
+        ids = list(dict.fromkeys(int(i) for i in CITATION.findall(sentence)))
+        if not ids and not _numbers(sentence):
+            problems.append(f"sentence {n}: states something with no [F<id>] citation")
+        if _ALERT_SENTENCE.match(sentence):
+            alerts = []
+            for fid in ids:
+                try:
+                    f = store.get_finding(fid)
+                except FindingNotFoundError:
+                    continue
+                if (f["run_id"] == run_id and f["verifier_status"] == "verified"
+                        and f["claim"].startswith(ALERT_PREFIX)):
+                    alerts.append(fid)
+            if not alerts:
+                problems.append(f"sentence {n}: reads as an alert but cites no verified BAM Tracker alert finding")
     return problems

@@ -244,13 +244,16 @@ def brief_prompt(findings: list[dict], snapshot_run_id: str, as_of: str) -> str:
         f"source by the Verifier. JSON:\n{json.dumps(rows, indent=1, ensure_ascii=False)}\n\n"
         "Write the daily brief: 3 to 8 short sentences of plain English on BAM's breadth, state, candidates, next "
         "review and any alert. Rules:\n"
-        "- Every sentence that contains a number ends with the citation [F<id>] of the finding that number comes "
-        "from, one id per bracket, e.g. [F3] [F7].\n"
+        "- Every sentence ends with the citation [F<id>] of each finding it comes from, one id per bracket, e.g. "
+        "[F3] [F7]. This holds for sentences without numbers too: state nothing that no finding supports.\n"
+        "- Start a sentence with \"Alert\" only to report a finding whose claim starts \"Alert:\", and cite it. "
+        "If there is no such finding, write no alert.\n"
         "- A number must be that finding's value, rounded if you like. A fraction may be shown as a percentage "
         "(0.2956 as 29.56%). Keep a negative sign (-20.44 pp, never 20.44 below).\n"
         "- Dates in YYYY-MM-DD form need no citation. Use no other number.\n"
         "- One full stop per sentence, at its end.\n"
-        "- No heading and no disclaimer: both are added for you. Reply with the brief text only."
+        "- No heading and no disclaimer: both are added for you, so leave out the closing disclaimer line your "
+        "instructions mention. Reply with the brief text only."
     )
 
 
@@ -261,10 +264,14 @@ def retry_prompt(first_prompt: str, draft: str, problems: list[str]) -> str:
 
 
 def check_brief(text: str, store: FindingsStore, run_id: str) -> list[str]:
-    """The gate: an empty list passes. Numbers and citations (``brief_numbers_supported``), then banned words."""
-    if not text or not text.strip():
+    """The gate: an empty list passes. Numbers and citations (``brief_numbers_supported``), every other claim
+    cited and no invented alerts (``brief_claims_cited``), then banned words. The disclaimer is ignored: the
+    template adds it, and ``run_daily`` strips the model's own copy first."""
+    text = verifier.strip_disclaimer(text)
+    if not text.strip():
         return ["brief is empty"]
     return (verifier.brief_numbers_supported(text, store, run_id)
+            + verifier.brief_claims_cited(text, store, run_id)
             + [f"banned wording: {w!r}" for w in verifier.banned_words_in(text)])
 
 
@@ -393,7 +400,8 @@ def run_daily(snapshot_run_id: str, *, root: Path = ROOT, db_path: Path | None =
         for attempt in range(1, MAX_ATTEMPTS + 1):
             reply = _call_agent(client, spec, prompt, usage, run_id)
             brief_model = reply.model or brief_model
-            text, problems = reply.text or "", check_brief(reply.text or "", store, run_id)
+            text = verifier.strip_disclaimer(reply.text or "")   # the template adds the disclaimer once
+            problems = check_brief(text, store, run_id)
             brief.update(attempts=attempt, problems=problems)
             if not problems:
                 break

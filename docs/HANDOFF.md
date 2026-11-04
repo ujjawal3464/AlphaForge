@@ -4,6 +4,43 @@ Newest entry first. Each entry: what changed, what was checked, what remains.
 
 ---
 
+## 4 Nov 2026 — Brief gate: every claim cited, no invented alerts, one disclaimer
+
+Fixes the three gaps found in the first live run (entry below).
+
+### What changed
+
+- `verifier.py`:
+  - New `brief_claims_cited(brief_text, store, run_id)`. It flags:
+    - a sentence with no number and no `[F<id>]`: "states something with no [F<id>] citation";
+    - a sentence that starts with the word "alert" but cites no verified finding of the run whose claim starts `Alert:`. Only the BAM Tracker makes alerts.
+  - New `strip_disclaimer(text)`.
+  - `brief_numbers_supported` is unchanged.
+- `orchestrator.py`:
+  - The model's reply goes through `strip_disclaimer` before the gate and the template, so `brief.md` has the disclaimer once.
+  - `check_brief` adds `brief_claims_cited`.
+  - The brief prompt now says:
+    - every sentence cites its findings, with or without numbers;
+    - "Alert" only reports a finding whose claim starts "Alert:";
+    - leave out the closing disclaimer the system prompt mentions.
+- Tests:
+  - `tests/unit/test_orchestrator.py`: the fake "good" brief now cites both sentences and ends with the model's own disclaimer. Two new blocked cases: an uncited claim and an invented alert. New test: the disclaimer appears once.
+  - `tests/unit/test_verifier.py`: 4 new tests.
+
+### What was checked
+
+| Check | Result |
+|---|---|
+| Yesterday's live brief (`runs/agents_2026-10-30_20261103T213459Z`) through the new `check_brief` | Blocked, with exactly the gaps found by hand: sentences 3, 4, 6 and 7 uncited; sentence 7 an invented alert |
+| `tests/unit/test_orchestrator.py` + `tests/unit/test_verifier.py` | 72 passed |
+| Fast suite | 923 passed, 1 skipped (Windows symlink), 1 xfail (known) |
+
+### Not checked
+
+- No new live run was made, so the new prompt has not been tried on the model. The next live run (owner's go-ahead, about $0.07) will show whether it passes first time or needs the retry.
+
+---
+
 ## 3 Nov 2026 — C7 verified and merged: Agent SDK wiring and dry-run orchestrator
 
 Cloud branch `c7-agent-sdk` (`4922637`) merged into `main` without conflicts. Full handoff: `docs/handoffs/C7.md` (prompts, models, tool lists, live-client options).

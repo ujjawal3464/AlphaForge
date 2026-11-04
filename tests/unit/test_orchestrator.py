@@ -90,13 +90,17 @@ def breadth(fs):
 
 def good(fs, n=1):
     b = breadth(fs)
-    return f"Nifty 200 breadth is {float(b['value']) * 100:.2f}% [F{b['id']}].\nThe candidates are listed in the findings."
+    # Ends with the model's own disclaimer, which the run drops (the template adds it once).
+    return (f"Nifty 200 breadth is {float(b['value']) * 100:.2f}% [F{b['id']}].\n"
+            f"Breadth is reported in the findings [F{b['id']}].\n{DISCLAIMER}")
 
 
 BAD = {
     "uncited number": lambda fs, n: f"Nifty 200 breadth is {float(breadth(fs)['value']) * 100:.2f}%.",
     "wrong number": lambda fs, n: f"Nifty 200 breadth is 12.34% [F{breadth(fs)['id']}].",
     "banned word": lambda fs, n: f"Readers should watch breadth [F{breadth(fs)['id']}].",
+    "uncited claim": lambda fs, n: f"Breadth is reported [F{breadth(fs)['id']}].\nBAM has been in cash for weeks.",
+    "invented alert": lambda fs, n: f"Alert: data ends here [F{breadth(fs)['id']}].",
 }
 
 
@@ -201,7 +205,8 @@ def test_bad_brief_is_blocked_after_one_retry(root, kind):
     assert m["brief"]["status"] == "blocked" and m["brief"]["attempts"] == 2 and m["brief"]["problems"]
     assert [o["path"] for o in m["outputs"]] == ["agents_section.json", "brief_blocked.md"]
     want = {"uncited number": "has no [F<id>] citation", "wrong number": "does not match any verified finding",
-            "banned word": "banned wording: 'should'"}[kind]
+            "banned word": "banned wording: 'should'", "uncited claim": "states something with no [F<id>] citation",
+            "invented alert": "reads as an alert but cites no verified BAM Tracker alert finding"}[kind]
     assert any(want in p for p in m["brief"]["problems"]) and want in blocked
     assert len(UsageLog(root / "data" / "findings.db").usage_for_run(out.name)) == 2
 
@@ -359,3 +364,8 @@ def test_cli_agents_run_reports_a_blocked_brief(root, monkeypatch, capsys):
 def test_cli_agents_run_needs_a_snapshot_id():
     with pytest.raises(SystemExit):
         cli.main(["agents", "run"])
+
+
+def test_brief_md_has_the_disclaimer_once(root):
+    out = orc.run_daily("snapA", root=root, client=Fake(good))
+    assert (out / "brief.md").read_text(encoding="utf-8").count(DISCLAIMER) == 1

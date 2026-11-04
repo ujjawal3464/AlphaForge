@@ -423,3 +423,39 @@ def test_number_matching_rules():
 def test_sentence_splitting():
     assert vf.split_sentences("Breadth 29.56% [F1]. Next.\n- item 3 [F2]\n\nEnd? Yes!") == [
         "Breadth 29.56% [F1].", "Next.", "- item 3 [F2]", "End?", "Yes!"]
+
+
+# --- brief_claims_cited ---------------------------------------------------------------------------------
+
+def test_claims_without_numbers_need_a_citation(briefed):
+    store, snap, ids = briefed
+    fid = ids["/breadth/value"]
+    assert vf.brief_claims_cited(f"Breadth is weak [F{fid}].\n" + vf.DISCLAIMER, store, RUN) == []
+    assert vf.brief_claims_cited(f"Breadth is weak [F{fid}]. BAM is in cash.", store, RUN) == [
+        "sentence 2: states something with no [F<id>] citation"]
+
+
+def test_uncited_number_is_left_to_the_numbers_check(briefed):
+    store, _, _ = briefed
+    assert vf.brief_claims_cited("Breadth was 29.56%.", store, RUN) == []
+
+
+def test_alert_needs_an_alert_finding(briefed, root):
+    store, snap, ids = briefed
+    fid = ids["/breadth/value"]
+    want = ["sentence 1: reads as an alert but cites no verified BAM Tracker alert finding"]
+    assert vf.brief_claims_cited(f"Alert: breadth fell [F{fid}].", store, RUN) == want
+    assert vf.brief_claims_cited(f"ALERT, breadth fell [F{fid}].", store, RUN) == want
+    assert vf.brief_claims_cited(f"Alerts are rare [F{fid}].", store, RUN) == []      # "Alerts" is another word
+    aid = store.add_finding(run_id=RUN, agent="bam_tracker", subject_type="topic", subject="BAM",
+                            claim="Alert: breadth crossed the 50% gate.",
+                            source_url=snapshot_source_url("snapA", "/breadth/value"),
+                            source_name=SNAPSHOT_SOURCE_NAME, as_of=snap["as_of"],
+                            value=canonical_value(snap["breadth"]["value"]))
+    assert vf.brief_claims_cited(f"Alert: breadth crossed the gate [F{aid}].", store, RUN) == want   # pending
+    vf.verify_run(store, RUN, root=root)
+    assert vf.brief_claims_cited(f"Alert: breadth crossed the gate [F{aid}].", store, RUN) == []
+
+
+def test_strip_disclaimer():
+    assert vf.strip_disclaimer(f"One [F1].\n\n{vf.DISCLAIMER}\n") == "One [F1]."
