@@ -68,11 +68,11 @@ Cloud tasks: briefs and status in `docs/CLOUD_TASKS.md`. Live-data and schedulin
 
 | # | Task | Status |
 |---|---|---|
-| D1 | Portfolio agent: holdings analytics, holdings source kind, findings (synthetic) | In progress (cloud) |
+| D1 | Portfolio agent: holdings analytics, holdings source kind, findings (synthetic) | Done 4 Nov 2026 (cloud; merged). Live Kite read still to do (owner's PC) |
 
 ## Phase E — research realism (sensitivities; frozen baseline unchanged)
 
 | # | Task | Status |
 |---|---|---|
 | E1 | Realism ledger: settlement (80%→100% same-day credit, T+1), whole shares, cost hook; all-off = frozen ledger | In progress (cloud) |
-| E2 | Charges calculator with a dated, sourced rate table (mechanism in the cloud; real rates sourced locally) | In progress (cloud) |
+| E2 | Charges calculator with a dated, sourced rate table (mechanism in the cloud; real rates sourced locally) | Mechanism done 4 Nov 2026 (cloud; merged). Real rate table not yet sourced |

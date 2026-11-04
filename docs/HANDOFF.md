@@ -4,6 +4,59 @@ Newest entry first. Each entry: what changed, what was checked, what remains.
 
 ---
 
+## 4 Nov 2026 — E2 (charges calculator) and D1 (Portfolio agent, deterministic) verified and merged
+
+Two cloud branches were merged into `main` without conflicts: `e2-charges` (`a9bbaa2`) and `d1-portfolio` (`3d5c670`). The full handoffs are in `docs/handoffs/E2.md` and `docs/handoffs/D1.md`. E1 (realism ledger) is still running in the cloud.
+
+### What they added
+
+- **E2:**
+  - `src/bam/engine/charges.py`:
+    - `load_rates`: validates the table; no overlapping periods, no gaps, sources present.
+    - `charges(side, value, date, rates, …)`: rupees per component, then GST, then the total. A date outside the table raises an error.
+    - `cost_fn(rates)`: E1's signature, stateless. DP is charged once per sell call, which is exact for the frozen ledger's one-trade-per-symbol pattern.
+  - `src/bam/data/charges/README.md`: the CSV schema.
+  - **No real rates are in the repo.** The tests use a table labelled SYNTHETIC.
+- **D1:**
+  - `src/bam/agents/portfolio.py`:
+    - `holdings_snapshot`: from Kite `get_holdings`-shaped rows, gives value, P&L, weights, concentration (largest weight, top-5 weight, Herfindahl) and overlap with BAM candidates and top-10 lists. A missing price gets no value and a caveat. Sectors aren't available and aren't guessed.
+    - `write_holdings_run`: writes `holdings.json` plus a hashed manifest, only under `runs/`.
+    - `holdings_findings`: findings with `agent="portfolio"`.
+  - `sources.py` gains `holdings_source_url` and `parse_run_source_url`. Only `snapshot.json` and `holdings.json` may be cited.
+  - `verifier.py` now checks holdings findings the same way as snapshot findings.
+  - Tests use synthetic holdings only.
+
+### What was checked (owner's PC)
+
+| Check | Result |
+|---|---|
+| File scope | Each branch touched only its listed files |
+| E2 real-rate check | No rate-like numbers in `charges.py`, and no charges CSV in the tree. The only table is the synthetic test one. |
+| D1 effect on existing tests | `test_sources.py` and `test_verifier.py`: 0 lines removed or changed. Only additions. |
+| Fast suite on the merged tree | 1,034 passed, 1 skipped (Windows symlink), 1 xfail (known) |
+| Real snapshot pipeline after D1's Verifier change | Dry run on `snapshot_2026-10-30_check`, scratch database: 24 verified, 0 pending, 0 rejected; brief passed |
+
+### Still to do on the owner's PC
+
+- **E2 data:** fill `src/bam/data/charges/equity_delivery.csv` from official sources (NSE, SEBI, the stamp-duty notification, Zerodha's charges page), each row with its link and checked date, covering 2016 to today.
+- **D1 live:** a Kite login, then one read-only `get_holdings` call through the allowlist, then `holdings_snapshot` and `write_holdings_run`, then verify. The holdings stay in the ignored `runs/` folder.
+
+### Owner decisions open
+
+- **E2:**
+  - Strict end date, or a blank meaning "current"?
+  - Model contract-note rounding?
+  - Is one DP charge per sell call acceptable?
+  - A separate table for ETF parking trades? Their STT differs.
+- **D1:**
+  - Should T+1 quantity count towards value?
+  - Exact-symbol overlap, or an ISIN map?
+  - Is ₹1 the right P&L-mismatch tolerance?
+  - Record the git state in the holdings manifest?
+  - A dated, sourced sector map, so the sector item can be done.
+
+---
+
 ## 4 Nov 2026 — Brief gate: every claim cited, no invented alerts, one disclaimer
 
 Fixes the three gaps found in the first live run (entry below).

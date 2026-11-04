@@ -43,8 +43,8 @@ then fetches, reviews, verifies on real data, merges and pushes. A cloud session
 | C6 | Agent usage and token log | Done (merged 3 Nov 2026) | `c6-usage-log` |
 | C7 | Agent SDK wiring and dry-run orchestrator | Done (merged 3 Nov 2026) | `c7-agent-sdk` |
 | E1 | Realism ledger: settlement and whole shares (sensitivity only) | In progress (cloud) | `e1-realism-ledger` |
-| E2 | Equity delivery charges calculator (dated rate table) | In progress (cloud) | `e2-charges` |
-| D1 | Portfolio agent, deterministic part | In progress (cloud) | `d1-portfolio` |
+| E2 | Equity delivery charges calculator (dated rate table) | Done (merged 4 Nov 2026) | `e2-charges` |
+| D1 | Portfolio agent, deterministic part | Done (merged 4 Nov 2026) | `d1-portfolio` |
 
 Statuses: Ready → In progress (cloud) → Review (local verification) → Done (merged), or Blocked (reason given).
 
