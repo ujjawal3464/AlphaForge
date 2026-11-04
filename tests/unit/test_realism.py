@@ -293,3 +293,247 @@ def test_with_and_without_table(world):
     assert t.set_index("variant").shortfall_days[["settlement", "both"]].gt(0).all()
     assert t.set_index("variant").rounding_cash_total[["whole_shares", "both"]].gt(0).all()
     pd.testing.assert_frame_equal(t, with_and_without(prices, sig, inp.actions, STOCK_COST_PER_SIDE))  # deterministic
+
+
+# === E3: slippage, capacity flags, real-charges rows ======================================================
+
+from dataclasses import replace  # noqa: E402
+
+from bam.engine import charges as ch  # noqa: E402
+from bam.engine.realism import capacity_flags, fill_price, realism_caveats, variants  # noqa: E402
+
+# A SYNTHETIC charges table for tests only: made-up ``syn_`` components and rates, sources at example.invalid.
+SYN_SRC = "https://example.invalid/synthetic,SYNTHETIC test table not a real source,2026-11-04"
+SYN_ROWS = [f"syn_turnover_tax,both,value,0.1,percent,no,2014-01-01,2026-12-31,{SYN_SRC}",
+            f"syn_brokerage,both,per_order,20,inr,yes,2014-01-01,2026-12-31,{SYN_SRC}",
+            f"gst,both,value,18,percent,no,2014-01-01,2026-12-31,{SYN_SRC}"]
+
+
+@pytest.fixture
+def syn_rates(tmp_path):
+    p = tmp_path / "synthetic_charges_TEST_ONLY.csv"
+    p.write_text("\n".join([",".join(ch.COLUMNS), *SYN_ROWS]) + "\n", encoding="utf-8")
+    return ch.load_rates(p)
+
+
+E1_TABLE_COLUMNS = ["variant", "complete", "issues", "sessions", "start", "end", "cagr", "cagr_change",
+                    "max_drawdown", "end_value", "trades", "total_cost", "shortfall_days", "shortfall_total",
+                    "rounding_cash_total"]
+
+
+def assert_same_result(a, b):
+    assert_same_as_frozen(a, b)
+    pd.testing.assert_frame_equal(a.settlement_log, b.settlement_log, check_exact=True)
+    pd.testing.assert_frame_equal(a.effects_log, b.effects_log, check_exact=True)
+
+
+# --- slippage --------------------------------------------------------------------------------------------
+
+@pytest.mark.parametrize("fill", ["open", "close"])
+@pytest.mark.parametrize("base", [Effects(), Effects(settlement=True), Effects(whole_shares=True),
+                                  Effects(settlement=True, whole_shares=True),
+                                  Effects(cost_fn=lambda side, v, d, s: 20.0 + 0.002 * v)],
+                         ids=["off", "settlement", "whole_shares", "both", "cost_fn"])
+def test_slippage_zero_equals_e1(world, base, fill):
+    inp, sig, prices = world
+    e1 = run_ledger_realistic(prices, sig, inp.actions, STOCK_COST_PER_SIDE, base, fill)
+    for zero in (0, 0.0):
+        assert_same_result(e1, run_ledger_realistic(prices, sig, inp.actions, STOCK_COST_PER_SIDE,
+                                                    replace(base, slippage_bps=zero), fill))
+    assert (e1.effects_log.slippage == 0).all()
+
+
+def test_slippage_zero_all_off_equals_frozen_ledger(world):
+    inp, sig, prices = world
+    assert_same_as_frozen(run_ledger(prices, sig, inp.actions, STOCK_COST_PER_SIDE),
+                          run_ledger_realistic(prices, sig, inp.actions, STOCK_COST_PER_SIDE,
+                                               Effects(slippage_bps=0.0, max_volume_share=0.5)))
+
+
+def test_fill_price():
+    assert fill_price(100.0, 5, 0.0) == 100.0 and fill_price(100.0, -5, 0) == 100.0
+    assert fill_price(100.0, 5, 10) == pytest.approx(100.1) and fill_price(100.0, -5, 10) == pytest.approx(99.9)
+
+
+def test_slippage_by_hand_buy_then_switch():
+    """10 bps, no costs. Day 1: buy A at 100 x 1.001 = 100.1. Size v (at 100) with v + 0.001 v = 10 L, so
+    v = 10 L / 1.001, units u = v / 100 and the cash paid is u x 100.1 = 10 L (cash 0). NAV at the close
+    (100) = v; slippage u x 0.1 = 10 L - v.
+
+    Day 3: switch A -> B (B at 50). W = u x 100. Sell A at 99.9 for W (1 - b); target B at the unslipped
+    price v' with v' + b v' + b W = W, so v' = W (1 - b) / (1 + b), bought at 50.05 for v' (1 + b) = W (1 - b).
+    """
+    b = 10 / 1e4
+    r = run_ledger_realistic(market(BEFORE), signals(("2024-09-30", "A"), ("2024-10-03", "B")), NO_ACTIONS, 0.0,
+                             Effects(slippage_bps=10))
+    assert r.complete and not r.issues
+    v = 1e6 / (1 + b)
+    u = v / 100
+    t = r.trades
+    assert t.price.tolist() == pytest.approx([100.1, 99.9, 50.05])
+    assert t.quantity_change.iloc[0] == pytest.approx(u) and t.notional.iloc[0] == pytest.approx(1e6)
+    W = u * 100
+    v2 = W * (1 - b) / (1 + b)
+    assert t.quantity_change.iloc[1] == pytest.approx(-u) and t.notional.iloc[1] == pytest.approx(-W * (1 - b))
+    assert t.quantity_change.iloc[2] == pytest.approx(v2 / 50) and t.notional.iloc[2] == pytest.approx(W * (1 - b))
+    assert r.daily.cash.tolist() == pytest.approx([0.0, 0.0, 0.0, 0.0], abs=1e-6)
+    assert r.daily.nav.tolist() == pytest.approx([v, v, v2, v2])
+    log = r.effects_log[r.effects_log.traded]
+    assert log.slippage.tolist() == pytest.approx([u * 0.1, u * 0.1, v2 / 50 * 0.05])
+    assert log.price.tolist() == t.price.tolist()
+
+
+def test_slippage_uses_the_close_with_close_fill():
+    prices = market(BEFORE, open_a=(90, 90, 90, 90))  # open 90, close 100
+    r = run_ledger_realistic(prices, signals(("2024-09-30", "A")), NO_ACTIONS, 0.0, Effects(slippage_bps=25),
+                             fill="close")
+    assert r.trades.price.iloc[0] == pytest.approx(100 * 1.0025)
+    r = run_ledger_realistic(prices, signals(("2024-09-30", "A")), NO_ACTIONS, 0.0, Effects(slippage_bps=25))
+    assert r.trades.price.iloc[0] == pytest.approx(90 * 1.0025)
+
+
+def test_slippage_with_costs_and_settlement_never_overspends(world):
+    inp, sig, prices = world
+    for e in (Effects(slippage_bps=25), Effects(settlement=True, whole_shares=True, slippage_bps=25,
+                                                cost_fn=lambda side, v, d, s: 20.0 + 0.002 * v)):
+        r = run_ledger_realistic(prices, sig, inp.actions, STOCK_COST_PER_SIDE, e)
+        assert r.complete and (r.daily.cash >= -1e-6).all()
+        assert r.daily.nav.iloc[-1] < run_ledger_realistic(prices, sig, inp.actions, STOCK_COST_PER_SIDE,
+                                                           replace(e, slippage_bps=0)).daily.nav.iloc[-1]
+        t = r.trades.merge(prices.open.stack().rename("mid").reset_index(), on=["date", "symbol"])
+        want = np.where(t.notional > 0, t.mid * 1.0025, t.mid * 0.9975)
+        assert t.price.to_numpy() == pytest.approx(want)
+        assert r.effects_log.slippage.sum() == pytest.approx((t.quantity_change.abs() * t.mid * 0.0025).sum())
+
+
+def test_more_slippage_costs_more(world):
+    inp, sig, prices = world
+    ends = [run_ledger_realistic(prices, sig, inp.actions, STOCK_COST_PER_SIDE,
+                                 Effects(slippage_bps=b)).daily.nav.iloc[-1] for b in (0, 5, 10, 25)]
+    assert ends == sorted(ends, reverse=True) and len(set(ends)) == 4
+
+
+@pytest.mark.parametrize("kwargs", [{"slippage_bps": -1}, {"slippage_bps": float("nan")}, {"slippage_bps": 1e4},
+                                    {"slippage_bps": "5"}, {"max_volume_share": 0}, {"max_volume_share": 1.5},
+                                    {"max_volume_share": float("nan")}, {"max_volume_share": -0.1}])
+def test_bad_effect_values_are_refused(kwargs):
+    with pytest.raises(ValueError):
+        Effects(**kwargs)
+
+
+# --- capacity flags --------------------------------------------------------------------------------------
+
+def test_capacity_flags_do_not_change_the_fills():
+    """10,000 A bought on a day with volume 1,00,000 (10% of volume); A trimmed to 5,000 on 2024-10-03
+    (volume 2,00,000: 2.5%) and 10,000 B bought (the helper market gives B a volume of 1, always flagged)."""
+    prices = market(BEFORE, vol_a=(100_000, 100_000, 200_000, 100_000))
+    sig = signals(("2024-09-30", "A"), ("2024-10-03", "A|B"))
+    plain = run_ledger_realistic(prices, sig, NO_ACTIONS, 0.0)
+    for share, flagged in ((0.05, ["A", "B"]), (0.02, ["A", "A", "B"]), (0.2, ["B"]), (None, [])):
+        r = run_ledger_realistic(prices, sig, NO_ACTIONS, 0.0, Effects(max_volume_share=share))
+        assert_same_as_frozen(plain, r)  # flag only
+        assert_same_as_frozen(run_ledger(prices, sig, NO_ACTIONS, 0.0), r)
+        f = capacity_flags(r)
+        assert f.symbol.tolist() == flagged and list(f.columns) == ["date", "symbol", "side", "quantity_change",
+                                                                     "volume", "volume_share"]
+    f = capacity_flags(run_ledger_realistic(prices, sig, NO_ACTIONS, 0.0, Effects(max_volume_share=0.02)))
+    assert f.iloc[0].tolist() == [BEFORE[0], "A", "buy", 10_000.0, 100_000.0, 0.1]
+    assert f.iloc[1].tolist() == [BEFORE[2], "A", "sell", -5_000.0, 200_000.0, 0.025]
+    assert f.iloc[2].tolist() == [BEFORE[2], "B", "buy", 10_000.0, 1.0, 10_000.0]
+
+
+def test_capacity_threshold_is_strictly_above():
+    prices = market(BEFORE, vol_a=(200_000,) * 4)  # 10,000 A = exactly 5% of volume: not flagged
+    r = run_ledger_realistic(prices, signals(("2024-09-30", "A")), NO_ACTIONS, 0.0, Effects(max_volume_share=0.05))
+    assert capacity_flags(r).empty and r.effects_log.volume_share.iloc[0] == pytest.approx(0.05)
+
+
+def test_zero_volume_is_still_refused_with_capacity_on():
+    r = run_ledger_realistic(market(BEFORE, vol_a=(0, 1, 1, 1)), signals(("2024-09-30", "A")), NO_ACTIONS, 0.0,
+                             Effects(max_volume_share=0.05, slippage_bps=10))
+    assert r.daily.empty and r.trades.empty and r.issues[0]["issue"] == "missing/zero-volume execution price"
+    assert capacity_flags(r).empty
+
+
+# --- with_and_without: slippage and real-charges rows ----------------------------------------------------
+
+def test_with_and_without_defaults_keep_the_e1_rows(world):
+    inp, sig, prices = world
+    t = with_and_without(prices, sig, inp.actions, STOCK_COST_PER_SIDE)
+    assert t.variant.tolist() == ["baseline", "settlement", "whole_shares", "both"]
+    assert list(t.columns[:len(E1_TABLE_COLUMNS)]) == E1_TABLE_COLUMNS
+    assert (t.slippage_bps == 0).all() and (t.slippage_total == 0).all() and (t.capacity_flags == 0).all()
+    assert (t.costs == "proportional rate").all()
+    assert any("No charges table" in c and "left out" in c for c in t.attrs["caveats"])
+    assert any("Capacity not checked" in c for c in t.attrs["caveats"])
+
+
+def test_with_and_without_slippage_rows(world):
+    inp, sig, prices = world
+    t = with_and_without(prices, sig, inp.actions, STOCK_COST_PER_SIDE, slippage_bps=[5, 10, 25],
+                         max_volume_share=0.05)
+    assert t.variant.tolist() == ["baseline", "settlement", "whole_shares", "both", "slippage_5bps",
+                                  "slippage_10bps", "slippage_25bps"]
+    plain = with_and_without(prices, sig, inp.actions, STOCK_COST_PER_SIDE)
+    pd.testing.assert_frame_equal(t.iloc[:4][E1_TABLE_COLUMNS], plain[E1_TABLE_COLUMNS])  # flags change nothing
+    s = t.set_index("variant")
+    assert s.slippage_bps.tolist() == [0, 0, 0, 0, 5, 10, 25]
+    for b in (5, 10, 25):
+        r = run_ledger_realistic(prices, sig, inp.actions, STOCK_COST_PER_SIDE, Effects(slippage_bps=b))
+        assert s.loc[f"slippage_{b}bps", "end_value"] == r.daily.nav.iloc[-1]
+    assert s.end_value.iloc[4:].is_monotonic_decreasing and (s.end_value.iloc[4:] < s.end_value["baseline"]).all()
+    assert (s.slippage_total.iloc[4:] > 0).all() and (s.capacity_flags > 0).all()  # synthetic volumes are small
+    assert any("Capacity flags mark trades above 0.05" in c for c in t.attrs["caveats"])
+    assert any("Slippage is a flat assumption" in c for c in t.attrs["caveats"])
+
+
+def test_with_and_without_rates_rows(world, syn_rates):
+    inp, sig, prices = world
+    t = with_and_without(prices, sig, inp.actions, STOCK_COST_PER_SIDE, slippage_bps=[10], rates=syn_rates)
+    assert t.variant.tolist() == ["baseline", "settlement", "whole_shares", "both", "slippage_10bps",
+                                  "real_charges", "all_effects", "all_effects_slippage_10bps"]
+    s = t.set_index("variant")
+    assert s.costs.tolist() == ["proportional rate"] * 5 + ["real charges table"] * 3
+    real = ch.cost_fn(syn_rates)
+    for name, e in (("real_charges", Effects(cost_fn=real)),
+                    ("all_effects", Effects(settlement=True, whole_shares=True, cost_fn=real)),
+                    ("all_effects_slippage_10bps", Effects(settlement=True, whole_shares=True, cost_fn=real,
+                                                           slippage_bps=10))):
+        r = run_ledger_realistic(prices, sig, inp.actions, STOCK_COST_PER_SIDE, e)
+        assert s.loc[name, "end_value"] == r.daily.nav.iloc[-1] and s.loc[name, "total_cost"] == pytest.approx(
+            sum(ch.charges("buy" if n > 0 else "sell", abs(n), d, syn_rates, orders=1,
+                           scrips_sold=0 if n > 0 else 1)["total"] for n, d in zip(r.trades.notional, r.trades.date)))
+    assert s.loc["all_effects", "shortfall_days"] > 0 and s.loc["all_effects", "rounding_cash_total"] > 0
+    assert not any("No charges table" in c for c in t.attrs["caveats"])
+    assert any("synthetic_charges_TEST_ONLY.csv" in c for c in t.attrs["caveats"])
+    # The E1 rows do not change when rates are given.
+    pd.testing.assert_frame_equal(t.iloc[:4][E1_TABLE_COLUMNS],
+                                  with_and_without(prices, sig, inp.actions, STOCK_COST_PER_SIDE)[E1_TABLE_COLUMNS])
+
+
+def test_variants_refusals(syn_rates):
+    with pytest.raises(ValueError, match="not both"):
+        variants(rates=syn_rates, cost_fn=lambda *a: 0.0)
+    with pytest.raises(ValueError, match="repeat"):
+        variants([5, 5.0])
+    with pytest.raises(ValueError):
+        variants([-5])
+    with pytest.raises(ValueError):
+        variants(max_volume_share=2)
+    assert [n for n, _, _ in variants([2.5])] == ["baseline", "settlement", "whole_shares", "both", "slippage_2.5bps"]
+
+
+def test_rates_outside_the_span_refuse(world, tmp_path):
+    inp, sig, prices = world  # synthetic market is 2014-2016; this table starts in 2020
+    p = tmp_path / "synthetic_late_TEST_ONLY.csv"
+    p.write_text("\n".join([",".join(ch.COLUMNS),
+                            f"syn_turnover_tax,both,value,0.1,percent,no,2020-01-01,2026-12-31,{SYN_SRC}"]) + "\n",
+                 encoding="utf-8")
+    with pytest.raises(ValueError, match="outside the charges table span"):
+        with_and_without(prices, sig, inp.actions, STOCK_COST_PER_SIDE, rates=ch.load_rates(p))
+
+
+def test_realism_caveats_say_what_is_missing(syn_rates):
+    c = realism_caveats()
+    assert c[0].startswith("Sensitivity only") and any("left out" in x for x in c)
+    assert not any("left out" in x for x in realism_caveats(syn_rates, 0.1, [5]))
