@@ -1,9 +1,13 @@
-"""Source references to a local ``bam snapshot`` output, shared by the BAM Tracker and the Verifier.
+"""Source references to a local run file (``bam snapshot`` or holdings snapshot), shared by the agents and the Verifier.
 
 A finding whose number comes from ``runs/<run_id>/snapshot.json`` cites it as
 ``runs/<run_id>/snapshot.json#<pointer>``, where ``<pointer>`` is an RFC 6901 JSON Pointer to the exact value
 (``#/breadth/value``, ``#/momentum_top10/0/symbol``). The finding's ``value`` is ``canonical_value`` of the
 value found there, so the Verifier can re-read the file and compare text with text, with no rounding.
+
+The Portfolio agent (D1) cites ``runs/<run_id>/holdings.json#<pointer>`` the same way. These two file names are
+the only ones a run source may name (``RUN_SOURCE_FILES``); ``parse_run_source_url`` reads either, and
+``parse_snapshot_source_url`` still reads only the snapshot form.
 
 Research only, not investment advice.
 """
@@ -14,9 +18,15 @@ import re
 
 SNAPSHOT_SOURCE_NAME = "bam snapshot"
 SNAPSHOT_FILE = "snapshot.json"
+HOLDINGS_SOURCE_NAME = "kite holdings snapshot"
+HOLDINGS_FILE = "holdings.json"
+# The only files under runs/<run_id>/ a finding may cite.
+RUN_SOURCE_FILES = (SNAPSHOT_FILE, HOLDINGS_FILE)
 # A run id is one folder name under runs/: no path separators, no "..", no "#".
 _RUN_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.\-]*")
 _URL = re.compile(r"runs/(?P<run_id>[^/#]+)/snapshot\.json#(?P<pointer>(/[^#]*)?)")
+_RUN_URL = re.compile(r"runs/(?P<run_id>[^/#]+)/(?P<file>" + "|".join(map(re.escape, RUN_SOURCE_FILES))
+                      + r")#(?P<pointer>(/[^#]*)?)")
 
 
 class PointerError(LookupError):
@@ -57,6 +67,23 @@ def parse_snapshot_source_url(url: str) -> tuple[str, str] | None:
     if m is None:
         return None
     return _check_run_id(m["run_id"]), _check_pointer(m["pointer"])
+
+
+def holdings_source_url(run_id: str, pointer: str) -> str:
+    """``runs/<run_id>/holdings.json#<pointer>``. The pointer is written as given, so escape keys first."""
+    return f"runs/{_check_run_id(run_id)}/{HOLDINGS_FILE}#{_check_pointer(pointer)}"
+
+
+def parse_run_source_url(url: str) -> tuple[str, str, str] | None:
+    """``(run_id, file, pointer)`` for a snapshot or holdings source URL; None for anything else.
+
+    ``file`` is one of ``RUN_SOURCE_FILES``. As with ``parse_snapshot_source_url``, a URL that has the form but a
+    bad run id or pointer raises.
+    """
+    m = _RUN_URL.fullmatch(url) if isinstance(url, str) else None
+    if m is None:
+        return None
+    return _check_run_id(m["run_id"]), m["file"], _check_pointer(m["pointer"])
 
 
 def resolve_pointer(doc, pointer: str):

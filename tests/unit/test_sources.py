@@ -70,3 +70,46 @@ def test_canonical_value_survives_json_round_trip():
     again = json.loads(text)
     for p in ["/breadth/value", "/momentum_top10", "/next_review_date", "/flag"]:
         assert canonical_value(resolve_pointer(again, p)) == canonical_value(resolve_pointer(DOC, p))
+
+
+# --- D1: holdings.json sources (added; the tests above are unchanged) ---------------------------------
+
+from bam.agents.sources import (HOLDINGS_FILE, HOLDINGS_SOURCE_NAME, RUN_SOURCE_FILES,  # noqa: E402
+                                holdings_source_url, parse_run_source_url)
+
+
+def test_holdings_url_round_trip():
+    url = holdings_source_url("holdings_2026-11-03", "/totals/value")
+    assert url == "runs/holdings_2026-11-03/holdings.json#/totals/value"
+    assert parse_run_source_url(url) == ("holdings_2026-11-03", "holdings.json", "/totals/value")
+    assert HOLDINGS_SOURCE_NAME == "kite holdings snapshot" and HOLDINGS_FILE == "holdings.json"
+    assert RUN_SOURCE_FILES == ("snapshot.json", "holdings.json")
+
+
+def test_run_source_url_reads_snapshot_urls_too():
+    url = snapshot_source_url("snapA", "/breadth/value")
+    assert parse_run_source_url(url) == ("snapA", "snapshot.json", "/breadth/value")
+
+
+def test_snapshot_parser_still_ignores_holdings_urls():
+    assert parse_snapshot_source_url(holdings_source_url("h", "/totals/value")) is None
+
+
+@pytest.mark.parametrize("url", ["https://kite.zerodha.com/holdings", "runs/a/manifest.json#/x", "runs/a/holdings.json",
+                                 "runs/a/b/holdings.json#/x", "runs/a/holdings.csv#/x", "runs/a/Holdings.json#/x",
+                                 "", None, 3])
+def test_other_sources_are_not_run_urls(url):
+    assert parse_run_source_url(url) is None
+
+
+@pytest.mark.parametrize("run_id", ["..", "a/b", "", "a..b", "-x", "a#b"])
+def test_bad_run_ids_refused_for_holdings(run_id):
+    with pytest.raises(ValueError):
+        holdings_source_url(run_id, "/x")
+
+
+def test_bad_run_id_or_pointer_in_holdings_form_raises():
+    with pytest.raises(ValueError):
+        parse_run_source_url("runs/a..b/holdings.json#/x")
+    with pytest.raises(PointerError):
+        parse_run_source_url("runs/a/holdings.json#/x~2")
