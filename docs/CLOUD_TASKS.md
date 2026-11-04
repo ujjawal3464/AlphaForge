@@ -42,6 +42,9 @@ then fetches, reviews, verifies on real data, merges and pushes. A cloud session
 | C5 | Verifier: deterministic checks of findings | Done (merged 3 Nov 2026) | `c5-verifier` |
 | C6 | Agent usage and token log | Done (merged 3 Nov 2026) | `c6-usage-log` |
 | C7 | Agent SDK wiring and dry-run orchestrator | Done (merged 3 Nov 2026) | `c7-agent-sdk` |
+| E1 | Realism ledger: settlement and whole shares (sensitivity only) | In progress (cloud) | `e1-realism-ledger` |
+| E2 | Equity delivery charges calculator (dated rate table) | In progress (cloud) | `e2-charges` |
+| D1 | Portfolio agent, deterministic part | In progress (cloud) | `d1-portfolio` |
 
 Statuses: Ready → In progress (cloud) → Review (local verification) → Done (merged), or Blocked (reason given).
 
@@ -49,6 +52,8 @@ Some tasks run on the owner's PC instead, because they need live data, claude.ai
 - B2: daily NSE refresh
 - B3: artifact dashboard
 - C8: daily run schedule and first live run
+- E2 data: the real dated charges table, from official sources
+- D1 live: reading holdings from Kite (needs the owner's login)
 
 Briefs of done tasks are in Git history. Their handoffs are in `docs/handoffs/`.
 
@@ -75,105 +80,168 @@ Briefs of done tasks are in Git history. Their handoffs are in `docs/handoffs/`.
 
 ---
 
-## C7 — Agent SDK wiring and dry-run orchestrator
+## E1 — Realism ledger: settlement and whole shares (sensitivity only)
 
-Read `docs/ARCHITECTURE.md` §3 and §5 (roster, communication, daily run), `docs/DECISIONS.md`, and the handoffs in
-`docs/handoffs/C1.md`–`C6.md`. This task connects C1–C6 into one daily run with the Claude Agent SDK (Python).
+Read `docs/STRATEGY_RULES.md` (§1 frozen rules, §3 protected numbers, §4 known limitations 1 and 3) and
+`src/bam/engine/ledger.py`. Phase E measures how much each simplification flatters the results.
 
-Only three agents are in scope: Orchestrator, BAM Tracker and Verifier. The other specialists come in Phase D.
+**The frozen ledger and every protected number stay exactly as they are.** This task adds a *separate* ledger
+that can switch effects on one at a time.
 
-The tests must make **no API calls**. Every test uses a fake client.
-
-**Files:**
-- `src/bam/agents/wording.py`
-- `src/bam/agents/roster.py`
-- `src/bam/agents/mcp_bam_data.py`
-- `src/bam/agents/orchestrator.py`
-- `src/bam/cli.py`: add the `agents` subcommand only
-- `src/bam/agents/bam_tracker.py` and `src/bam/agents/verifier.py`: only to import the shared banned-word list
-- `tests/unit/test_roster.py`
-- `tests/unit/test_orchestrator.py`
-- `tests/safety/test_agent_tools.py`
-- `requirements.txt`: add `claude-agent-sdk`, pinned to the exact version you installed and tested
-- `docs/handoff_C7.md`
+**Files:** `src/bam/engine/realism.py`, `tests/unit/test_realism.py`, `tests/golden/test_realism_golden.py`,
+`docs/handoff_E1.md`. Don't edit `ledger.py`, `parking.py`, `costs.py` or `cli.py`.
 
 **Build:**
 
-1. **`wording.py`: the one banned-word list.**
-   - Move the list C4 and C5 each define into `wording.py`: buy, sell, recommend, target price, should, accumulate,
-     exit.
-   - Both modules import it from there. Their behaviour and tests stay the same.
-2. **`roster.py`: one `AgentSpec` per agent in `findings.AGENTS`.** Each spec has:
-   - `name`
-   - `model`. Per ARCHITECTURE §3, the Orchestrator and Verifier use Opus (`claude-opus-5-5`); the specialists use
-     Sonnet (`claude-sonnet-5-5`); bulk news triage uses Haiku (`claude-haiku-5-5`). Keep these as constants in one
-     place.
-   - `system_prompt`
-   - `allowed_tools`
-   - `enabled`. Only `orchestrator`, `bam_tracker` and `verifier` are enabled.
+1. **An `Effects` dataclass.** Every field is off by default.
+   - **`settlement: bool`.** Sale proceeds are not all usable on the day of the sale.
+     - The share usable on the sale day is `SAME_DAY_CREDIT`: 80% before 2024-10-07 and 100% from 2024-10-07
+       (STRATEGY_RULES §4.1). Keep this as a dated constant table.
+     - The rest becomes usable on the next session (T+1).
+     - Buys that would exceed usable cash are scaled down pro rata, and the shortfall stays in cash. Record each
+       shortfall.
+   - **`whole_shares: bool`.** Round units down to whole shares at each buy. Leftover rupees stay in cash.
+   - **`cost_fn: Callable | None`.** When given, it replaces the proportional rate: `cost_fn(side, value, date,
+     symbol)` returns rupees. E2 provides one; for this task, test with simple lambdas.
+2. **`run_ledger_realistic(prices, signals, actions, rate, effects=Effects(), fill="open", start=None,
+   capital=INITIAL_CAPITAL) -> LedgerResult`.**
+   - With `Effects()` (all off), it must give **exactly** the same `daily`, `trades`, `dividends` and `issues` as
+     `ledger.run_ledger`.
+   - Reuse `ledger.py`'s helpers where you can rather than copying them. If an exact match needs the loop copied,
+     copy it and say so.
+   - Refuse the same cases as the frozen ledger: never fill on a carried-forward price, and stop on an issue it
+     can't handle.
+   - Extra columns go only in a separate `effects_log` attribute or frame (shortfalls, rounding leftovers, cost per
+     trade), so the four frames stay comparable.
+3. **`with_and_without(prices, signals, actions, rate, fill="open", start=None) -> pd.DataFrame`.**
+   - One row per variant: baseline, settlement only, whole shares only, both.
+   - Columns: CAGR, max drawdown and end value, computed with `bam.analytics.metrics`, plus each variant's
+     effects-log totals.
+   - The row order is deterministic.
 
-   Rules:
-   - `build_specs()` calls `tools.assert_readonly` on every spec's tools. No spec includes a Kite tool yet, so
-     Kite read access waits for the Portfolio agent in Phase D.
-   - Every system prompt includes CLAUDE.md hard rules 1, 3, 5 and 6 in substance, and ends with the disclaimer.
-3. **`mcp_bam_data.py`: `bam_data.TOOLS` as an in-process SDK MCP server named `bam-data`.**
-   - Use the SDK's own helper for in-process servers.
-   - Tools are read-only. Each one returns the C3 envelope as JSON text.
-   - The SDK import happens only inside the function that builds the server. `import bam.agents.roster` must work
-     without the SDK installed.
-4. **`orchestrator.py`: `run_daily(snapshot_run_id, *, root=ROOT, db_path=None, client=None, dry_run=False) -> Path`.**
-   The steps run in order.
+**Tests:**
 
-   1. **Start.** Make a new run id `agents_<snapshot as_of>_<UTC time>` and start it in `FindingsStore`.
-      - Refuse an existing `runs/<run id>/` folder.
-      - Refuse a snapshot that `bam_data.get_bam_status` doesn't return `ok`.
-   2. **BAM Tracker, deterministic, no LLM.** Run `bam_tracker.record` on this snapshot.
-      - Pass the previous snapshot, if any, as `prev`.
-      - Pass the calendar from `data/raw/legacy/trading_days.txt` when that file exists; otherwise pass none and add
-        a caveat.
-   3. **Verifier, deterministic.** Run `verifier.verify_run`.
-   4. **Brief, the only LLM step.** The Orchestrator agent is given:
-      - the verified findings, as JSON
-      - the `bam-data` tools
-      - the instruction to write a short plain-English brief in which every sentence with a number cites
-        `[F<id>]`
+- **Fast, synthetic** (`make_inputs` and hand-made price tables):
+  - All-off equals `run_ledger` exactly, across fills, start dates and cost rates.
+  - Settlement scaling on a two-stock example checked by hand, before and after 2024-10-07.
+  - Whole-share rounding.
+  - `cost_fn` is called with the right arguments.
+  - No fill on missing prices.
+- **Golden** (`@pytest.mark.golden`, real data; it skips in the cloud):
+  - All-off equals the frozen ledger on each of the six `LEDGER_CONFIGS` in `tests/conftest.py`.
+  - It prints the `with_and_without` table for the 2022–26 headline cohort.
 
-      Each agent call is logged to `UsageLog` with `from_sdk_result`, including failed calls.
-   5. **Gate.** Run `verifier.brief_numbers_supported` and `verifier.banned_words_in` on the brief.
-      - If there are any problems, the brief is **blocked**. In that case, write `brief_blocked.md` with the
-        problems, and no `brief.md`.
-      - Retry at most once, giving the problems back to the agent.
-   6. **Write `runs/<run id>/`:**
-      - `brief.md` (ends with the disclaimer)
-      - `agents_section.json`: `FindingsStore.to_snapshot_section` plus `UsageLog.to_snapshot_section`
-      - `manifest.json`: command, git state, snapshot run id and its hash, model ids, SDK version, output hashes
+**Done when:** the fast suite passes and the handoff gives:
+- the exact Windows command for the golden test;
+- what the local session must check: all-off is identical, and the numbers in the table.
 
-      Then finish the findings run as `completed`, or as `failed` with the reason.
-   7. **`dry_run=True`.** Use a built-in fake client that returns a fixed, correctly cited brief, built from the
-      verified findings with no LLM. Usage is logged with zero tokens and `model="dry-run"`.
-      - Use this to test the pipeline on the owner's PC before any paid call.
-5. **CLI.** Add `bam agents run --snapshot-run-id ID [--dry-run]`. It prints the run folder and whether the brief
-   passed.
-6. **Never** call Kite or place orders, and never write outside `runs/<new id>/` and the findings database. No
-   network calls in dry-run mode.
+---
 
-**Tests (fast, synthetic snapshots built as in C4 and C5 tests, fake client):**
+## E2 — Equity delivery charges calculator (dated rate table)
 
-- A dry-run end to end writes the three files, and every finding is verified.
-- A fake client returning an uncited number, a wrong number or a banned word gets the brief blocked. The retry then
-  happens once.
-- A fake client that raises: the run is marked failed and a usage row with status `error` is logged.
-- An existing run folder is refused, and a tampered snapshot is refused.
-- `test_agent_tools.py`:
-  - every enabled spec passes `assert_readonly`
-  - no spec contains any `KITE_FORBIDDEN` name, in any form
-  - a spec given `mcp__kite__place_order` fails to build
-- Importing `roster` and `orchestrator` without the SDK works. Simulate this by blocking the import with
-  `monkeypatch`.
+Read `docs/STRATEGY_RULES.md` (costs, §4) and CLAUDE.md hard rules 3 and 8.
 
-**Done when:**
+The real charges are STT, stamp duty, exchange transaction charges, the SEBI fee, GST and DP charges. Their rates
+have changed over time, so they come from a **dated, sourced table**, never from memory.
 
-- The fast suite passes.
-- The handoff gives the exact dry-run command, plus the exact command for one live run.
-- The handoff lists every prompt, model id and tool list. It also flags that the live run uses the owner's API
-  credits, which the local session asks about before running it.
+**Files:** `src/bam/engine/charges.py`, `src/bam/data/charges/README.md`, `tests/unit/test_charges.py`,
+`docs/handoff_E2.md`.
+
+**Build:**
+
+1. **The rate table format.** A CSV schema, documented in the README, with these columns: `component`,
+   `side` (buy|sell|both), `basis` (value|per_order|per_scrip_sell_day), `rate`, `unit`, `effective_from`,
+   `effective_to`, `source_url`, `source_name`, `checked_on`.
+   - **Don't fill in real rates.** The cloud has no web access, and hard rule 3 forbids remembered numbers.
+   - Ship only the schema, plus a clearly named synthetic test table under `tests/`.
+   - The local session will fill `src/bam/data/charges/equity_delivery.csv` from official sources, with links and
+     dates: NSE, SEBI, the stamp-duty notification and Zerodha's charges page.
+2. **`load_rates(path) -> RateTable`.** It validates the file and raises a clear error if any check fails:
+   - no overlapping periods for the same component and side;
+   - no gaps inside the covered span;
+   - every row has its sources;
+   - `effective_from <= effective_to`.
+3. **`charges(side, value, trade_date, rates, *, orders=1, scrips_sold=0) -> dict`.** It returns rupees per
+   component plus the total.
+   - GST applies to the components the table marks as GST-able. Add a `gst_on` column or rule, and document it.
+   - A date outside the table's span raises an error. Never fall back to another period.
+4. **`cost_fn(rates)`.** It returns a callable with E1's signature, `(side, value, date, symbol) -> rupees`.
+   - DP charges are per scrip per sell day, so they depend on the other sales that day. Document how the callable
+     approximates this, or what E1 would need to pass.
+   - Put this in the handoff. Don't edit E1's files.
+
+**Tests (fast):**
+
+- Loader validation: one test per rule.
+- A trade checked by hand on the synthetic table, buy and sell.
+- Period boundaries: the day before, on and after a change.
+- GST.
+- Refusal outside the span.
+
+**Done when:** the fast suite passes and the handoff lists what the local session must source, with the field for
+each.
+
+---
+
+## D1 — Portfolio agent, deterministic part (synthetic holdings only)
+
+Read ARCHITECTURE §5.1 (Portfolio: value, P&L, concentration, sectors, overlap with BAM candidates), CLAUDE.md hard
+rules 1, 5 and 9, and `src/bam/agents/sources.py`, `bam_tracker.py` and `verifier.py`.
+
+The owner's holdings are private. **No real holdings go anywhere in Git**; tests use synthetic holdings only. Live
+Kite reads happen later, on the owner's PC.
+
+**Files:**
+
+- `src/bam/agents/portfolio.py`
+- `src/bam/agents/sources.py`: extend only (see step 3)
+- `src/bam/agents/verifier.py`: only to accept the new source kind
+- `tests/unit/test_portfolio.py`
+- `tests/unit/test_sources.py`: add tests only
+- `docs/handoff_D1.md`
+
+**Build:**
+
+1. **`holdings_snapshot(holdings: list[dict], as_of, bam_snapshot: dict | None) -> dict`.**
+   - The input has the shape of Kite `get_holdings` rows: `tradingsymbol`, `exchange`, `isin`, `quantity`,
+     `average_price`, `last_price`, `close_price`, `pnl`, `day_change`. Keep the expected keys in a constant; the C1
+     handoff has the tool list.
+   - It returns a JSON-ready dict with:
+     - per holding: value, P&L, P&L % and weight;
+     - totals;
+     - concentration: the largest weight, the top-5 weight and the Herfindahl index;
+     - overlap: holdings that are BAM candidates or in the momentum/alpha top 10 of the given BAM snapshot;
+     - caveats.
+   - These fields contain no sector data. Say so in a caveat, and never guess sectors.
+   - A holding with a missing or zero `last_price` gets no value. List it in caveats, and never carry a price
+     forward.
+2. **`write_holdings_run(run_dir, snapshot)`.**
+   - It writes `holdings.json` plus a `manifest.json` with the SHA-256 of `holdings.json` in `outputs`, the same
+     way `bam snapshot` does.
+   - `runs/` is git-ignored. Refuse to write anywhere outside `runs/`.
+3. **Sources.** Generalise `sources.py` so a finding may cite `runs/<id>/holdings.json#<pointer>` as well as
+   `snapshot.json`.
+   - Allow exactly these two file names.
+   - Keep every existing function's behaviour and signature.
+   - Add `holdings_source_url` and `HOLDINGS_SOURCE_NAME = "kite holdings snapshot"`.
+   - The Verifier checks both kinds the same way: hash, pointer, value and as_of. Existing tests must still pass
+     unchanged.
+4. **`holdings_findings(holdings_snap, run_id) -> list[dict]`.** Findings with `agent="portfolio"`, in the C4
+   style:
+   - one finding each for total value, total P&L, largest weight, top-5 weight and the overlap count;
+   - per-stock findings for overlap names only.
+   - No buy/sell wording; use `wording.BANNED_WORDS`.
+
+**Tests (fast, synthetic holdings):**
+
+- The arithmetic, checked by hand on a 3-stock example.
+- Concentration.
+- Overlap with a `make_inputs` snapshot.
+- A missing price.
+- Findings verified by `verify_run`.
+- A tampered `holdings.json` is rejected.
+- The old snapshot-source tests pass unchanged.
+- Nothing is written outside `tmp_path`.
+
+**Done when:** the fast suite passes and the handoff says what the local session needs for a live read: a Kite login,
+and the `get_holdings` call through the read-only allowlist.

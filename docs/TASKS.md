@@ -63,3 +63,16 @@ Cloud tasks: briefs and status in `docs/CLOUD_TASKS.md`. Live-data and schedulin
 | C6 | Agent usage and token log (SQLite) | Done 3 Nov 2026 (cloud; merged after a real-data end-to-end check) |
 | C7 | Agent SDK wiring: roster, models, tool allowlists, `bam-data` as SDK MCP server, dry-run orchestrator | Done 3 Nov 2026 (cloud; real-data dry run passed; merged; SDK installed; all live-client safety tests pass; first live run passed 3 Nov 2026, cost reported $0.074) |
 | C8 | Daily run command and schedule; first live end-to-end run | After C7 (owner's PC) |
+
+## Phase D — specialists (deterministic parts in the cloud, live reads on the owner's PC)
+
+| # | Task | Status |
+|---|---|---|
+| D1 | Portfolio agent: holdings analytics, holdings source kind, findings (synthetic) | In progress (cloud) |
+
+## Phase E — research realism (sensitivities; frozen baseline unchanged)
+
+| # | Task | Status |
+|---|---|---|
+| E1 | Realism ledger: settlement (80%→100% same-day credit, T+1), whole shares, cost hook; all-off = frozen ledger | In progress (cloud) |
+| E2 | Charges calculator with a dated, sourced rate table (mechanism in the cloud; real rates sourced locally) | In progress (cloud) |
