@@ -265,7 +265,8 @@ def test_passed_brief(root):
     b = data["brief"]
     rid = agents_ids(root)[-1]
     assert b["status"]["value"] == "passed" and b["problems"]["value"] == []
-    assert b["text"]["value"] == (root / "runs" / rid / "brief.md").read_text(encoding="utf-8")
+    # The file's exact text: on Windows brief.md has CRLF line ends, which read_text would translate.
+    assert b["text"]["value"] == (root / "runs" / rid / "brief.md").read_bytes().decode("utf-8")
     sec = json.loads((root / "runs" / rid / "agents_section.json").read_text(encoding="utf-8"))
     assert {k: v["value"] for k, v in b["findings_counts"].items()} == sec["findings"]["counts"]
     assert {k: v["value"] for k, v in b["usage_total"].items()} == sec["usage"]["total"]
