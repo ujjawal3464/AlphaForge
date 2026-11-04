@@ -4,6 +4,59 @@ Newest entry first. Each entry: what changed, what was checked, what remains.
 
 ---
 
+## 4 Nov 2026 — E1 realism ledger verified and merged (settlement, whole shares)
+
+Cloud branch `e1-realism-ledger` (`f02c23e`) merged into `main` without conflicts. The full handoff is in `docs/handoffs/E1.md`.
+
+**No frozen file changed:** `ledger.py`, `parking.py`, `costs.py`, `cli.py`, the rules, the protected numbers and the existing tests are all untouched.
+
+### What it added
+
+- `src/bam/engine/realism.py`:
+  - An `Effects` dataclass: `settlement`, `whole_shares` and `cost_fn`, all off by default.
+  - `run_ledger_realistic`: with every effect off it equals `ledger.run_ledger`. Extra detail goes to an `effects_log`.
+  - `with_and_without`.
+- Settlement uses `SAME_DAY_CREDIT`: 80% of the sale value is usable on the sale day before 2024-10-07, and 100% from then on (STRATEGY_RULES §4.1). The rest is usable at T+1. Buys that need cash not yet usable are scaled down pro rata.
+- Whole shares rounds units down, and leftover rupees stay in cash.
+
+### What was checked (owner's PC)
+
+| Check | Result |
+|---|---|
+| Fast suite on the merged tree | 1,068 passed, 1 skipped (Windows symlink), 1 xfail (known) |
+| Golden, real data: `tests/golden/test_realism_golden.py` | **13 passed.** With all effects off, the result equals the frozen ledger on all six `LEDGER_CONFIGS`. Log: `runs/e1_check/golden.txt` |
+| Baseline row against the protected numbers (STRATEGY_RULES §3, BAM + cash 2022–26) | Exact match: CAGR 28.82%, max drawdown −22.75%, end value ₹33,90,302.50 |
+
+### With and without each effect: BAM + cash 2022–26, open fill, 0.175% stock cost a side, pre-tax
+
+| Variant | CAGR | Change | Max drawdown | End value | Trades | Days with a cash shortfall |
+|---|---|---|---|---|---|---|
+| Baseline (frozen rules) | 28.82% | — | −22.75% | ₹33,90,302 | 546 | 0 |
+| Settlement only | 27.75% | **−1.07 pt** | −22.75% | ₹32,56,298 | 546 | 40 |
+| Whole shares only | 28.75% | −0.06 pt | −22.68% | ₹33,82,237 | 542 | 0 |
+| Both | 27.65% | **−1.17 pt** | −22.68% | ₹32,44,972 | 543 | 40 |
+
+How to read it:
+- **Settlement is the larger effect, about 1.1 points a year.** On 40 rebalance days, part of the sale value was not yet usable, so that part of the new buys waited a day.
+- **Whole shares costs very little.** The ₹10 lakh start leaves small rounding cash.
+- These variants are sensitivities. **The frozen baseline is unchanged.**
+
+### Not checked or not done
+
+- Settlement before 7 Oct 2024 assumes 80% same-day credit for the whole period. The date and both percentages come from STRATEGY_RULES §4.1, but no source link is attached yet (E1 open question 3).
+- `cost_fn` is not yet fed the real charges: the E2 rate table hasn't been sourced.
+- There is no `bam realism` CLI command and no report file yet.
+
+### Owner decisions open (E1)
+
+- With whole shares, a partial sale rounds the remaining position down. Should the sale quantity be rounded instead?
+- Is the 80% credit applied to the gross sale value or to net proceeds? The difference is 0.035% of the sale value.
+- Should `SAME_DAY_CREDIT` carry a source link?
+- Add a `bam realism` command?
+- DP charges: should E2's charges function receive each day's sales together (a day-level hook), or keep track of them itself?
+
+---
+
 ## 4 Nov 2026 — E2 (charges calculator) and D1 (Portfolio agent, deterministic) verified and merged
 
 Two cloud branches were merged into `main` without conflicts: `e2-charges` (`a9bbaa2`) and `d1-portfolio` (`3d5c670`). The full handoffs are in `docs/handoffs/E2.md` and `docs/handoffs/D1.md`. E1 (realism ledger) is still running in the cloud.
