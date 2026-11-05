@@ -4,6 +4,40 @@ Newest entry first. Each entry: what changed, what was checked, what remains.
 
 ---
 
+## 5 Nov 2026 — T1 verified and merged: snapshot golden test from 46 min to under 2 min
+
+Cloud branch `t1-fast-snapshot-golden` (`91b0d6e`) merged into `main`. The full handoff, with the approach and the profile, is in `docs/handoffs/T1.md`.
+
+### What it added
+
+- **`snapshot.build_snapshots(inputs, dates)`:**
+  - Computes the frozen indicator frames once, then reads each date from them.
+  - Exact by design: one split-adjusted column per split epoch, causal per-column formulas, and review dates read from the full calendar.
+- **`build_snapshot` is unchanged.** Checked here: `main`'s file is an exact prefix of the merged file, apart from one added import name.
+- **The golden test:**
+  - Uses the fast path for all 259 review dates per version.
+  - New check: 12 review dates per version also go through the slow `build_snapshot`, and their JSON must be byte-identical.
+- **Unit tests:**
+  - The fast path equals the slow path on every synthetic session.
+  - Planted future data has no effect.
+  - Split epochs, refusals and member gaps are covered.
+
+### What was checked (owner's PC, real data)
+
+| Check | Result |
+|---|---|
+| `tests/golden/test_snapshot_golden.py` | **10 passed in 1 min 50 s** (before: about 46 min). v1 and v2: 259 reviews checked, 0 differ; slow reference 12 of 12 identical |
+| Slowest steps | frames setup 28.8 s (v2) and 28.1 s (v1); slow-reference sample 26.5 s per version |
+| Fast suite on the merged tree | 1,143 passed, 1 skipped (Windows symlink), 1 xfail (known), in 2 min 43 s |
+
+### Owner decisions open (from T1)
+
+1. The every-session unit test calls the slow path 760 times. It adds about 1 to 2 minutes to the fast suite and to CI. Keep it, or thin it to every third session plus every review, split and gap date? Default: keep.
+2. Remove the duplicated caveat and output code by having `build_snapshot` call `_snapshot_dict`? Default: not now.
+3. Use `build_snapshots` in the `bam snapshot` CLI for date ranges? Default: later, if needed.
+
+---
+
 ## 4 Nov 2026 — B3 / G1 page: BAM Dashboard published as a private claude.ai artifact
 
 The page is at https://claude.ai/artifact/Es9jToSUZWA4XhT3DqBRAg. It is private: only the owner can open it until they share it from the page's Share menu. It uses the claude.ai Dashboard artifact type.

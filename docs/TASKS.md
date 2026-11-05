@@ -88,5 +88,5 @@ Cloud tasks: briefs and status in `docs/CLOUD_TASKS.md`. Live-data and schedulin
 
 | # | Task | Status |
 |---|---|---|
-| T1 | Snapshot golden test from ~46 min to under 5, same 259 × v1/v2 coverage | Ready (cloud) |
+| T1 | Snapshot golden test from ~46 min to under 5, same 259 × v1/v2 coverage | Done 5 Nov 2026 (cloud; real-data golden 10/10 in 1 min 50 s; merged) |
 | T2 | GitHub Actions running the fast suite on every push (no data, no secrets) | Done 4 Nov 2026 (cloud; first run green; merged) |
