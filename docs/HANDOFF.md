@@ -4,6 +4,54 @@ Newest entry first. Each entry: what changed, what was checked, what remains.
 
 ---
 
+## 4 Nov 2026 — B3 / G1 page: BAM Dashboard published as a private claude.ai artifact
+
+The page is at https://claude.ai/artifact/Es9jToSUZWA4XhT3DqBRAg. It is private: only the owner can open it until they share it from the page's Share menu. It uses the claude.ai Dashboard artifact type.
+
+### What changed
+
+- `dashboard/export_tables.py`:
+  - Splits the G1 file (`runs/dashboard/dashboard_v2_2026-11-04.json`) into 12 CSV tables.
+  - Values are copied, never computed or rounded. Each row keeps its `runs/<id>/<file>#<pointer>` source.
+  - The tables are `headline`, `annual`, `nav`, `parking`, `cash_intervals`, `today`, `breadth_tests`, `candidates`, `caveats`, `brief`, `agents_run` and `runs`.
+  - Usage: `python dashboard/export_tables.py <G1 json> <new folder>`. It refuses to write into a folder that already exists.
+  - This run wrote to `runs/dashboard/artifact_tables_2026-11-04/`, which is not in Git.
+- `dashboard/bam_dashboard_page.html`:
+  - The page source as stored in the artifact.
+  - It holds no numbers: every figure is drawn from a table, and the Sources panel names the table.
+- The 12 CSVs were uploaded to the artifact as fixed files.
+- No holdings or other private data is on the page.
+
+### What the page shows
+
+| Section | What it shows |
+|---|---|
+| Header | State at the latest close (30 Oct 2026), and breadth against the gate |
+| Today | State, gate if reviewed at this close, last review, next review (unknown); the six breadth tests against the gate; the names on both top lists, marked "not a suggestion to buy" |
+| Backtest 2022–26 | Net and gross CAGR, max drawdown, end value, time in cash; daily value with cash bands shaded; net return by year |
+| Where cash was parked | The 16 parking choices (2022–26) and 4 (2016–20) as fixed side-by-side alternatives, labelled as not a rule (no hindsight); each of the 13 cash intervals by single asset |
+| Agents' brief | The first live Opus run: brief check, 24 verified findings, cost $0.0743, and the sentences. A note says the brief predates the stricter citation check. |
+| Caveats, runs | The snapshot's 7 caveats; every run found, and which ones were selected |
+| Footer | The standard disclaimer |
+
+### What was checked
+
+| Check | Result |
+|---|---|
+| Exported values against STRATEGY_RULES §3 | Copied unchanged from G1, which was already checked: 28.82% net, 31.63% gross, −22.75% drawdown, ₹33,90,302.50, 116 / 44 / 13 / 446 of 1,197 |
+| The dashboard type's own page check | **Did not finish.** It showed "checking" on 4 reads, then no result on the 5th (the type allows 5 reads). The page has not been viewed in a browser. |
+
+### Not done
+
+- The owner should open the page once and report anything that's broken.
+- Refreshing the data is manual for now:
+  1. Re-run G1.
+  2. Run `export_tables.py` into a new folder.
+  3. Upload the CSVs and update each table's file link.
+- C8, the daily schedule, should automate these steps.
+
+---
+
 ## 4 Nov 2026 — T2 CI verified and merged: fast suite on every push
 
 Cloud branch `t2-ci` (`7c509fe`) merged into `main`. The full handoff is in `docs/handoffs/T2.md`. The branch added only `.github/workflows/tests.yml` and its handoff.

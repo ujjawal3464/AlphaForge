@@ -47,7 +47,7 @@ Phases moved from CLAUDE.md §9. Work one small task at a time; each ends with a
 |---|---|---|
 | B1 | `bam snapshot --as-of DATE`: `src/bam/analytics/snapshot.py`, `snapshot.json` / `SNAPSHOT.md` / `manifest.json` in a new run folder; acceptance = snapshot equals the ported review log on every review date (v1 and v2) | Done 3 Nov 2026 (cloud, branch `b1-snapshot`; golden acceptance 8/8 on the owner's PC, all 259 reviews in v1 and v2; merged) |
 | B2 | Daily NSE refresh (bhavcopy, index closes, calendar) | Not started |
-| B3 | First artifact dashboard (BAM status) from `snapshot.json` | Not started |
+| B3 | First artifact dashboard (BAM status) from `snapshot.json` | Done 4 Nov 2026 (private claude.ai Dashboard artifact, built from the G1 data file) |
 
 ## Phase C — agent framework
 
@@ -82,7 +82,7 @@ Cloud tasks: briefs and status in `docs/CLOUD_TASKS.md`. Live-data and schedulin
 
 | # | Task | Status |
 |---|---|---|
-| G1 | Dashboard data builder: one hash-checked JSON from run folders (cloud); artifact page published locally | Data builder done 4 Nov 2026 (cloud; merged). Artifact page not yet published |
+| G1 | Dashboard data builder: one hash-checked JSON from run folders (cloud); artifact page published locally | Data builder done 4 Nov 2026 (cloud; merged). Artifact page published 4 Nov 2026 (private) |
 
 ## Test and tooling
 

@@ -1,0 +1,420 @@
+<meta name="dash-one-writer">
+<style>
+.bam { display: grid; gap: var(--cds-gap-xl); font-family: var(--font-anthropic-sans); }
+.bam-head { display: grid; gap: var(--cds-gap-xs); }
+.bam-title { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0; text-wrap: balance; }
+.bam-lede { margin: 0; font-size: var(--cds-font-size-body); color: var(--color-fg); max-width: 70ch; }
+.bam-sub { margin: 0; color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+.bam-sec { display: grid; gap: var(--cds-gap-md); }
+.bam-h2 { margin: 0; font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); }
+.bam-note { margin: 0; color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); max-width: 75ch; }
+.bam-tiles { display: grid; gap: var(--cds-gap-md); grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); }
+.bam-tile, .bam-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); min-width: 0; }
+.bam-tile { display: grid; gap: var(--cds-gap-xs); align-content: start; }
+.bam-tile-label { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.bam-big { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); font-variant-numeric: tabular-nums; line-height: 1.15; }
+.bam-tile-foot { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); font-variant-numeric: tabular-nums; }
+.bam-grid { display: grid; gap: var(--cds-gap-md); grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); }
+.bam-card { display: grid; gap: var(--cds-gap-sm); align-content: start; }
+.bam-card-title { margin: 0; font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); }
+.bam-chart { position: relative; min-height: 260px; }
+.bam-chart.short { min-height: 220px; }
+.bam-tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); border-radius: var(--cds-radius); box-shadow: var(--cds-shadow-popover); padding: var(--cds-pad-xs) var(--cds-pad-sm); font-size: var(--cds-font-size-caption); white-space: nowrap; font-variant-numeric: tabular-nums; z-index: 2; }
+.bam-tip .d { color: var(--cds-text-secondary); }
+.bam-pill { display: inline-block; padding: 0.1em 0.6em; border-radius: 999px; border: 1px solid currentColor; font-size: var(--cds-font-size-caption); font-weight: var(--cds-font-weight-medium); }
+.bam-pill.cash { color: var(--color-warn); }
+.bam-pill.equity { color: var(--color-ok); }
+.bam-pill.ok { color: var(--color-ok); }
+.bam-pill.bad { color: var(--color-bad); }
+.bam .neg { color: var(--color-bad); }
+.bam .pos { color: var(--color-ok); }
+.bam-scroll { overflow-x: auto; }
+.bam table { border-collapse: collapse; width: 100%; font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; }
+.bam th, .bam td { text-align: right; padding: var(--cds-pad-xs) var(--cds-pad-sm); border-bottom: 1px solid var(--color-border-line); white-space: nowrap; }
+.bam th { color: var(--color-fg-muted); font-weight: var(--cds-font-weight-medium); }
+.bam th:first-child, .bam td:first-child { text-align: left; }
+.bam td.txt, .bam th.txt { text-align: left; }
+.bam-seg { display: inline-flex; border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); overflow: hidden; width: fit-content; }
+.bam-seg button { font: inherit; font-size: var(--cds-font-size-caption); background: transparent; color: var(--color-fg-muted); border: 0; padding: var(--cds-pad-xs) var(--cds-pad-md); cursor: pointer; }
+.bam-seg button[aria-pressed="true"] { background: var(--color-bg); color: var(--color-fg); font-weight: var(--cds-font-weight-medium); }
+.bam-seg button:focus-visible { outline: 2px solid var(--color-fg); outline-offset: -2px; }
+.bam-list { margin: 0; padding-left: 1.4em; display: grid; gap: var(--cds-gap-xs); max-width: 80ch; }
+.bam-chips { display: flex; flex-wrap: wrap; gap: var(--cds-gap-xs); }
+.bam-chip { border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: 0.15em 0.55em; font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; }
+.bam-meta { display: flex; flex-wrap: wrap; gap: var(--cds-gap-xs) var(--cds-gap-md); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.bam-meta b { color: var(--color-fg); font-weight: var(--cds-font-weight-medium); }
+.bam-disc { margin: 0; padding-top: var(--cds-pad-md); border-top: 1px solid var(--color-border-line); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+[data-dash-source-state=empty] { color: transparent; }
+[data-dash-source-state=refreshing] { opacity: .5; transition: opacity var(--cds-dur-slow); }
+</style>
+
+<div class="bam">
+  <header class="bam-head" id="top">
+    <h1 class="bam-title">BAM Dashboard</h1>
+    <p class="bam-lede">On <b data-draw="asof" data-source="today" data-field="value" data-where="key=as_of">—</b>, BAM is in <b data-draw="state-word" data-source="today" data-field="value" data-where="key=state">—</b>. Nifty 200 breadth is <b data-draw="breadth" data-source="today" data-field="value" data-where="key=breadth">—</b> against a <b data-draw="gate" data-source="today" data-field="value" data-where="key=gate">—</b> gate, <b data-draw="distance" data-source="today" data-field="value" data-where="key=distance_to_gate_pp">—</b> away.</p>
+    <p class="bam-sub">Breadth + Alpha + Momentum on the historical Nifty 200. Frozen rules, real NSE data, pre-tax. Every number comes from a saved AlphaForge run; open Sources to see the file and pointer behind it.</p>
+  </header>
+
+  <section class="bam-sec" id="today">
+    <h2 class="bam-h2">Today</h2>
+    <div class="bam-tiles">
+      <div class="bam-tile">
+        <span class="bam-tile-label">State at the close</span>
+        <span class="bam-big"><span data-draw="state-pill" data-source="today" data-field="value" data-where="key=state">—</span></span>
+        <span class="bam-tile-foot">Stocks held: <span data-draw="holdings" data-source="today" data-field="value" data-where="key=holdings_at_close">—</span></span>
+      </div>
+      <div class="bam-tile">
+        <span class="bam-tile-label">If reviewed at this close</span>
+        <span class="bam-big"><span data-draw="gate-today" data-source="today" data-field="value" data-where="key=gate_if_reviewed_today">—</span></span>
+        <span class="bam-tile-foot">The frozen gate applied to the latest close</span>
+      </div>
+      <div class="bam-tile">
+        <span class="bam-tile-label">Last review</span>
+        <span class="bam-big"><span data-draw="last-signal" data-source="today" data-field="value" data-where="key=last_review_signal_date">—</span></span>
+        <span class="bam-tile-foot">Decision <span data-draw="last-decision" data-source="today" data-field="value" data-where="key=last_review_decision">—</span>, breadth <span data-draw="last-breadth" data-source="today" data-field="value" data-where="key=last_review_breadth">—</span>, executed <span data-draw="last-exec" data-source="today" data-field="value" data-where="key=last_review_execution_date">—</span></span>
+      </div>
+      <div class="bam-tile">
+        <span class="bam-tile-label">Next review</span>
+        <span class="bam-big"><span data-draw="next-review" data-source="today" data-field="value" data-where="key=next_review_date">—</span></span>
+        <span class="bam-tile-foot">The trading calendar file ends at the latest close, and holidays are never guessed</span>
+      </div>
+    </div>
+    <div class="bam-grid">
+      <div class="bam-card">
+        <h3 class="bam-card-title" id="breadth-tests">Breadth tests</h3>
+        <p class="bam-note">Share of the <span data-draw="eligible" data-source="today" data-field="value" data-where="key=breadth_eligible">—</span> eligible members (of <span data-draw="members" data-source="today" data-field="value" data-where="key=members">—</span>) passing each test. The dashed line is the gate.</p>
+        <div class="bam-chart short" data-draw="tests-chart" data-source="breadth_tests today"></div>
+      </div>
+      <div class="bam-card">
+        <h3 class="bam-card-title" id="candidates">Names on both top lists</h3>
+        <p class="bam-note">Stocks in both the momentum and the alpha top lists at this close, in snapshot order. BAM holds none of them while it is in cash. This is research output, not a suggestion to buy.</p>
+        <div class="bam-chips" data-draw="candidates" data-source="candidates"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="bam-sec" id="backtest">
+    <h2 class="bam-h2">Backtest: BAM with cash parking, 2022 to 2026</h2>
+    <p class="bam-note">₹<span data-draw="capital" data-source="headline" data-field="value" data-where="metric=capital">—</span> start, open fill, net of costs, pre-tax. Protected baseline check: <span data-draw="baseline" data-source="headline" data-field="value" data-where="metric=baseline_check_passed">—</span>.</p>
+    <div class="bam-tiles">
+      <div class="bam-tile"><span class="bam-tile-label">Net CAGR</span><span class="bam-big" data-draw="net-cagr" data-source="headline" data-field="value" data-where="metric=net_cagr">—</span><span class="bam-tile-foot">Gross <span data-draw="gross-cagr" data-source="headline" data-field="value" data-where="metric=gross_cagr">—</span></span></div>
+      <div class="bam-tile"><span class="bam-tile-label">Max drawdown</span><span class="bam-big" data-draw="max-dd" data-source="headline" data-field="value" data-where="metric=max_drawdown">—</span><span class="bam-tile-foot">Worst fall from a peak</span></div>
+      <div class="bam-tile"><span class="bam-tile-label">End value</span><span class="bam-big" data-draw="end-value" data-source="headline" data-field="value" data-where="metric=final_wealth">—</span><span class="bam-tile-foot">At the last session</span></div>
+      <div class="bam-tile"><span class="bam-tile-label">Time in cash</span><span class="bam-big"><span data-draw="cash-sessions" data-source="headline" data-field="value" data-where="metric=cash_sessions">—</span> of <span data-draw="sessions" data-source="headline" data-field="value" data-where="metric=total_sessions">—</span></span><span class="bam-tile-foot">sessions, over <span data-draw="cash-intervals" data-source="headline" data-field="value" data-where="metric=cash_intervals">—</span> intervals; <span data-draw="cash-reviews" data-source="headline" data-field="value" data-where="metric=cash_review_decisions">—</span> of <span data-draw="reviews" data-source="headline" data-field="value" data-where="metric=review_decisions">—</span> reviews chose cash</span></div>
+    </div>
+    <div class="bam-grid">
+      <div class="bam-card" style="grid-column: 1 / -1;">
+        <h3 class="bam-card-title" id="nav">Portfolio value</h3>
+        <p class="bam-note">Daily value with cash earning nothing (the protected baseline). Shaded bands are periods in cash.</p>
+        <div class="bam-chart" data-draw="nav-chart" data-source="nav"></div>
+      </div>
+      <div class="bam-card">
+        <h3 class="bam-card-title" id="annual">Net return by calendar year</h3>
+        <p class="bam-note">2026 runs to the latest close, so it is a part year.</p>
+        <div class="bam-chart short" data-draw="annual-chart" data-source="annual"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="bam-sec" id="parking">
+    <h2 class="bam-h2">Where cash was parked</h2>
+    <p class="bam-note">The same BAM signals with each parking choice used for every cash interval. These are fixed alternatives run side by side. Picking the best row after the fact would be hindsight, so none of them is a rule. CASH_0 is cash earning nothing.</p>
+    <div class="bam-seg" role="group" aria-label="Period">
+      <button type="button" id="seg-2022" data-period="2022-2026" aria-pressed="true">2022 to 2026</button>
+      <button type="button" id="seg-2016" data-period="2016-2020" aria-pressed="false">2016 to 2020</button>
+    </div>
+    <div class="bam-card">
+      <div class="bam-scroll">
+        <table data-source="parking" data-row-key="period,choice">
+          <thead><tr><th data-field="choice">Parking choice</th><th data-field="cagr">CAGR</th><th data-field="max_drawdown">Max drawdown</th><th data-field="final_wealth">End value (₹)</th></tr></thead>
+          <tbody data-draw="parking-body"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="bam-card">
+      <h3 class="bam-card-title" id="intervals">Each cash interval, 2022 to 2026</h3>
+      <p class="bam-note">Net return of each single-asset parking choice over one interval. The interval starts at the review that chose cash and ends when BAM re-enters stocks.</p>
+      <div class="bam-scroll">
+        <table data-source="cash_intervals" data-row-key="entry">
+          <thead><tr><th data-field="entry">Into cash</th><th data-field="re_entry">Back in stocks</th><th data-field="sessions_in_cash">Sessions</th><th data-field="CASH_0">CASH_0</th><th data-field="LIQUIDCASE">LIQUIDCASE</th><th data-field="GILT5YBEES">GILT5YBEES</th><th data-field="LTGILTBEES">LTGILTBEES</th><th data-field="GOLDBEES">GOLDBEES</th><th data-field="SILVERBEES">SILVERBEES</th></tr></thead>
+          <tbody data-draw="intervals-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="bam-sec" id="brief">
+    <h2 class="bam-h2">Agents' daily brief</h2>
+    <div class="bam-card">
+      <div class="bam-meta">
+        <span>Brief check <b data-draw="brief-status" data-source="agents_run" data-field="value" data-where="key=status">—</b></span>
+        <span>Findings verified <b data-draw="verified" data-source="agents_run" data-field="value" data-where="key=verified">—</b></span>
+        <span>Rejected <b data-draw="rejected" data-source="agents_run" data-field="value" data-where="key=rejected">—</b></span>
+        <span>Attempts <b data-draw="attempts" data-source="agents_run" data-field="value" data-where="key=attempts">—</b></span>
+        <span>Model cost <b data-draw="cost" data-source="agents_run" data-field="value" data-where="key=cost_usd">—</b></span>
+      </div>
+      <ol class="bam-list" data-draw="brief-list" data-source="brief"></ol>
+      <p class="bam-note">Written by the model from verified findings; [F<i>n</i>] cites a finding. This brief came from the first live run, before the stricter brief check. That check now requires a citation on every sentence, so the sentences above without one would be sent back for a rewrite.</p>
+    </div>
+  </section>
+
+  <section class="bam-sec" id="caveats">
+    <h2 class="bam-h2">Caveats</h2>
+    <ul class="bam-list" data-draw="caveats-list" data-source="caveats"></ul>
+  </section>
+
+  <section class="bam-sec" id="runs">
+    <h2 class="bam-h2">Runs behind this page</h2>
+    <p class="bam-note">Every saved run found. Selected runs feed this page: the latest backtest on the default data version, and the latest agents run that called the model.</p>
+    <div class="bam-card">
+      <div class="bam-scroll">
+        <table data-source="runs" data-row-key="run_id">
+          <thead><tr><th data-field="run_id">Run</th><th class="txt" data-field="kind">Kind</th><th class="txt" data-field="data_version">Data</th><th class="txt" data-field="as_of">As of</th><th class="txt" data-field="dry_run">Dry run</th><th class="txt" data-field="selected">Selected</th><th class="txt" data-field="git_commit">Commit</th></tr></thead>
+          <tbody data-draw="runs-body"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <p class="bam-disc">Research only, not investment advice. Past results don't predict future returns.</p>
+</div>
+
+<script>
+(() => {
+  const pct = (x, d = 2) => (x * 100).toFixed(d) + '%';
+  const sPct = (x, d = 2) => (x > 0 ? '+' : x < 0 ? '−' : '') + (Math.abs(x) * 100).toFixed(d) + '%';
+  const inr = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 });
+  const num = new Intl.NumberFormat('en-IN');
+  const kv = (id) => {
+    const g = dash.data(id);
+    if (g.status !== 'ok') return null;
+    const m = {};
+    for (const r of g.data) m[r.key ?? r.metric] = r.value;
+    return m;
+  };
+  const cell = (id, key, fmt) => (el) => {
+    const m = kv(id);
+    el.textContent = m && m[key] !== undefined && m[key] !== '' ? fmt(m[key]) : '—';
+  };
+  const word = (s) => String(s);
+  const date = (s) => { const d = new Date(s + 'T00:00:00Z'); return isNaN(d) ? String(s) : d3.utcFormat('%-d %b %Y')(d); };
+  const isTrue = (s) => String(s).toLowerCase() === 'true';
+
+  // Header and today
+  dash.draw('asof', cell('today', 'as_of', date));
+  dash.draw('state-word', cell('today', 'state', word));
+  dash.draw('breadth', cell('today', 'breadth', (v) => pct(+v, 1)));
+  dash.draw('gate', cell('today', 'gate', (v) => pct(+v, 0)));
+  dash.draw('distance', cell('today', 'distance_to_gate_pp', (v) => (+v < 0 ? '−' : '+') + Math.abs(+v).toFixed(1) + ' pp'));
+  dash.draw('state-pill', (el) => {
+    const m = kv('today');
+    el.replaceChildren();
+    if (!m) { el.textContent = '—'; return; }
+    const p = document.createElement('span');
+    p.className = 'bam-pill ' + (m.state === 'cash' ? 'cash' : 'equity');
+    p.textContent = m.state === 'cash' ? 'In cash' : 'In stocks';
+    el.append(p);
+  });
+  dash.draw('holdings', cell('today', 'holdings_at_close', (v) => num.format(+v)));
+  dash.draw('gate-today', cell('today', 'gate_if_reviewed_today', (v) => v === 'cash' ? 'Cash' : v === 'equity' ? 'Stocks' : v));
+  dash.draw('last-signal', cell('today', 'last_review_signal_date', date));
+  dash.draw('last-decision', cell('today', 'last_review_decision', word));
+  dash.draw('last-breadth', cell('today', 'last_review_breadth', (v) => pct(+v, 1)));
+  dash.draw('last-exec', cell('today', 'last_review_execution_date', date));
+  dash.draw('next-review', cell('today', 'next_review_date', (v) => v === 'unknown' ? 'Unknown' : date(v)));
+  dash.draw('eligible', cell('today', 'breadth_eligible', (v) => num.format(+v)));
+  dash.draw('members', cell('today', 'members', (v) => num.format(+v)));
+
+  const tipIn = (box) => {
+    let t = box.querySelector('.bam-tip');
+    if (!t) { t = document.createElement('div'); t.className = 'bam-tip'; t.hidden = true; box.append(t); }
+    return t;
+  };
+  const placeTip = (box, tip, x, y) => {
+    const w = tip.offsetWidth, bw = box.clientWidth;
+    tip.style.left = Math.max(0, Math.min(bw - w, x + 12)) + 'px';
+    tip.style.top = Math.max(0, y - 40) + 'px';
+  };
+  const cleanAxis = (g) => g.attr('font-size', null).attr('font-family', null)
+    .call((s) => s.selectAll('text').attr('fill', 'var(--color-fg-muted)').style('font-size', 'var(--cds-font-size-caption)'))
+    .call((s) => s.selectAll('line').attr('stroke', 'var(--cds-chart-grid)'))
+    .call((s) => s.select('.domain').attr('stroke', 'var(--cds-chart-axis)'));
+
+  dash.draw('tests-chart', (el) => {
+    el.replaceChildren();
+    const g = dash.data('breadth_tests'), m = kv('today');
+    if (g.status !== 'ok' || !m) return;
+    const rows = g.data.map((r) => ({ label: r.label, share: +r.share }));
+    const W = el.clientWidth || 360, rowH = 30, top = 4, bottom = 24;
+    const svg = d3.select(el).append('svg').attr('width', '100%').attr('viewBox', `0 0 ${W} ${top + rows.length * rowH + bottom}`);
+    const probe = svg.append('text').style('font-size', 'var(--cds-font-size-caption)');
+    let lw = 0; for (const r of rows) { probe.text(r.label); lw = Math.max(lw, probe.node().getComputedTextLength()); }
+    probe.remove();
+    const left = Math.min(lw + 10, W * 0.55), right = 40;
+    const x = d3.scaleLinear([0, 1], [left, W - right]);
+    const y = d3.scaleBand(rows.map((r) => r.label), [top, top + rows.length * rowH]).padding(0.3);
+    svg.append('g').attr('transform', `translate(0,${top + rows.length * rowH})`)
+      .call(d3.axisBottom(x).ticks(4).tickFormat(d3.format('.0%')).tickSize(-(rows.length * rowH))).call(cleanAxis);
+    svg.selectAll('.lab').data(rows).join('text').attr('x', left - 8).attr('y', (r) => y(r.label) + y.bandwidth() / 2).attr('dy', '0.35em')
+      .attr('text-anchor', 'end').attr('fill', 'var(--color-fg)').style('font-size', 'var(--cds-font-size-caption)').text((r) => r.label);
+    svg.selectAll('.bar').data(rows).join('rect').attr('x', left).attr('y', (r) => y(r.label)).attr('height', y.bandwidth())
+      .attr('width', (r) => x(r.share) - left).attr('rx', 3).attr('fill', dash.colors[0]);
+    svg.selectAll('.val').data(rows).join('text').attr('x', (r) => x(r.share) + 6).attr('y', (r) => y(r.label) + y.bandwidth() / 2).attr('dy', '0.35em')
+      .attr('fill', 'var(--color-fg-muted)').style('font-size', 'var(--cds-font-size-caption)').style('font-variant-numeric', 'tabular-nums').text((r) => pct(r.share, 1));
+    const gx = x(+m.gate);
+    svg.append('line').attr('x1', gx).attr('x2', gx).attr('y1', top - 2).attr('y2', top + rows.length * rowH)
+      .attr('stroke', 'var(--cds-chart-reference)').attr('stroke-width', 1.5).attr('stroke-dasharray', '4 3');
+  });
+
+  dash.draw('candidates', (el) => {
+    el.replaceChildren();
+    const g = dash.data('candidates');
+    if (g.status !== 'ok') { el.textContent = '—'; return; }
+    for (const r of g.data) { const c = document.createElement('span'); c.className = 'bam-chip'; c.textContent = r.symbol; el.append(c); }
+  });
+
+  // Backtest headline
+  dash.draw('capital', cell('headline', 'capital', (v) => inr.format(+v)));
+  dash.draw('baseline', (el) => {
+    const m = kv('headline');
+    el.replaceChildren();
+    if (!m) { el.textContent = '—'; return; }
+    const p = document.createElement('span');
+    const ok = isTrue(m.baseline_check_passed);
+    p.className = 'bam-pill ' + (ok ? 'ok' : 'bad');
+    p.textContent = ok ? 'passed' : 'failed';
+    el.append(p);
+  });
+  dash.draw('net-cagr', cell('headline', 'net_cagr', (v) => pct(+v)));
+  dash.draw('gross-cagr', cell('headline', 'gross_cagr', (v) => pct(+v)));
+  dash.draw('max-dd', cell('headline', 'max_drawdown', (v) => sPct(+v)));
+  dash.draw('end-value', cell('headline', 'final_wealth', (v) => '₹' + inr.format(+v)));
+  for (const [n, k] of [['cash-sessions', 'cash_sessions'], ['sessions', 'total_sessions'], ['cash-intervals', 'cash_intervals'], ['cash-reviews', 'cash_review_decisions'], ['reviews', 'review_decisions']])
+    dash.draw(n, cell('headline', k, (v) => num.format(+v)));
+
+  dash.draw('nav-chart', (el) => {
+    el.replaceChildren();
+    const g = dash.data('nav');
+    if (g.status !== 'ok') return;
+    const rows = g.data.map((r) => ({ d: new Date(r.date + 'T00:00:00Z'), v: +r.nav, cash: r.regime === 'cash', s: r.date }));
+    const W = el.clientWidth || 600, H = 260, m = { t: 10, r: 16, b: 26 };
+    const y = d3.scaleLinear(d3.extent(rows, (r) => r.v), [H - m.b, m.t]).nice();
+    const fmtY = (v) => '₹' + d3.format('.1f')(v / 1e5) + 'L';
+    const svg = d3.select(el).append('svg').attr('width', '100%').attr('viewBox', `0 0 ${W} ${H}`);
+    const probe = svg.append('text').style('font-size', 'var(--cds-font-size-caption)');
+    let lw = 0; for (const t of y.ticks(5)) { probe.text(fmtY(t)); lw = Math.max(lw, probe.node().getComputedTextLength()); }
+    probe.remove();
+    m.l = lw + 12;
+    const x = d3.scaleUtc(d3.extent(rows, (r) => r.d), [m.l, W - m.r]);
+    // cash bands from consecutive cash sessions
+    const bands = []; let st = null;
+    rows.forEach((r, i) => {
+      if (r.cash && st === null) st = i;
+      if ((!r.cash || i === rows.length - 1) && st !== null) { bands.push([rows[st].d, rows[r.cash ? i : i - 1].d]); st = null; }
+    });
+    svg.append('g').selectAll('rect').data(bands).join('rect').attr('x', (b) => x(b[0])).attr('width', (b) => Math.max(1, x(b[1]) - x(b[0])))
+      .attr('y', m.t).attr('height', H - m.b - m.t).attr('fill', 'var(--cds-chart-muted)').attr('opacity', 0.22);
+    svg.append('g').attr('transform', `translate(${m.l},0)`).call(d3.axisLeft(y).ticks(5).tickFormat(fmtY).tickSize(-(W - m.l - m.r))).call(cleanAxis)
+      .call((s) => s.select('.domain').remove());
+    svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(Math.max(2, Math.floor(W / 110))).tickFormat(d3.utcFormat('%b %Y'))).call(cleanAxis)
+      .call((s) => s.selectAll('.tick line').remove());
+    svg.append('path').datum(rows).attr('fill', 'none').attr('stroke', dash.colors[0]).attr('stroke-width', 2).attr('stroke-linejoin', 'round').attr('stroke-linecap', 'round')
+      .attr('d', d3.line((r) => x(r.d), (r) => y(r.v)));
+    const last = rows[rows.length - 1];
+    svg.append('circle').attr('cx', x(last.d)).attr('cy', y(last.v)).attr('r', 3.5).attr('fill', dash.colors[0]);
+    const dot = svg.append('circle').attr('r', 4).attr('fill', dash.colors[0]).attr('stroke', 'var(--color-panel)').attr('stroke-width', 2).style('display', 'none');
+    const tip = tipIn(el);
+    const bis = d3.bisector((r) => r.d).center;
+    svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', W - m.l - m.r).attr('height', H - m.t - m.b).attr('fill', 'transparent')
+      .on('pointermove', (ev) => {
+        const [px] = d3.pointer(ev); const r = rows[bis(rows, x.invert(px))];
+        dot.style('display', null).attr('cx', x(r.d)).attr('cy', y(r.v));
+        tip.replaceChildren();
+        const a = document.createElement('div'); a.className = 'd'; a.textContent = date(r.s) + (r.cash ? ' · in cash' : ' · in stocks');
+        const b = document.createElement('div'); b.textContent = '₹' + inr.format(r.v);
+        tip.append(a, b); tip.hidden = false;
+        const k = el.clientWidth / W; placeTip(el, tip, x(r.d) * k, y(r.v) * k);
+      })
+      .on('pointerleave', () => { dot.style('display', 'none'); tip.hidden = true; });
+  });
+
+  dash.draw('annual-chart', (el) => {
+    el.replaceChildren();
+    const g = dash.data('annual');
+    if (g.status !== 'ok') return;
+    const rows = g.data.map((r) => ({ y: String(r.year), v: +r.net_return }));
+    const W = el.clientWidth || 360, H = 220, m = { t: 22, r: 8, b: 26, l: 8 };
+    const x = d3.scaleBand(rows.map((r) => r.y), [m.l, W - m.r]).padding(0.35);
+    const lo = Math.min(0, d3.min(rows, (r) => r.v)), hi = Math.max(0, d3.max(rows, (r) => r.v));
+    const y = d3.scaleLinear([lo, hi], [H - m.b, m.t]);
+    const svg = d3.select(el).append('svg').attr('width', '100%').attr('viewBox', `0 0 ${W} ${H}`);
+    const bw = Math.min(32, x.bandwidth()), off = (x.bandwidth() - bw) / 2;
+    svg.selectAll('rect').data(rows).join('rect').attr('x', (r) => x(r.y) + off).attr('width', bw)
+      .attr('y', (r) => y(Math.max(0, r.v))).attr('height', (r) => Math.abs(y(r.v) - y(0))).attr('rx', 3)
+      .attr('fill', (r) => r.v < 0 ? 'var(--cds-chart-status-critical)' : dash.colors[0]);
+    svg.selectAll('.v').data(rows).join('text').attr('x', (r) => x(r.y) + x.bandwidth() / 2).attr('y', (r) => r.v >= 0 ? y(r.v) - 6 : y(r.v) + 14)
+      .attr('text-anchor', 'middle').attr('fill', 'var(--color-fg)').style('font-size', 'var(--cds-font-size-caption)').style('font-variant-numeric', 'tabular-nums').text((r) => sPct(r.v, 1));
+    svg.append('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', y(0)).attr('y2', y(0)).attr('stroke', 'var(--cds-chart-axis)');
+    svg.selectAll('.x').data(rows).join('text').attr('x', (r) => x(r.y) + x.bandwidth() / 2).attr('y', H - 6).attr('text-anchor', 'middle')
+      .attr('fill', 'var(--color-fg-muted)').style('font-size', 'var(--cds-font-size-caption)').text((r) => r.y);
+  });
+
+  // Parking
+  window.bamPeriod = window.bamPeriod || '2022-2026';
+  document.querySelectorAll('.bam-seg button').forEach((b) => b.addEventListener('click', () => {
+    window.bamPeriod = b.dataset.period;
+    document.querySelectorAll('.bam-seg button').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+    dash.draw('parking-body');
+  }));
+  const td = (text, cls) => { const c = document.createElement('td'); c.textContent = text; if (cls) c.className = cls; return c; };
+  dash.draw('parking-body', (el) => {
+    el.replaceChildren();
+    const g = dash.data('parking');
+    if (g.status !== 'ok') return;
+    for (const r of g.data.filter((r) => r.period === window.bamPeriod)) {
+      const tr = document.createElement('tr');
+      tr.dataset.key = encodeURIComponent(r.period) + ',' + encodeURIComponent(r.choice);
+      tr.append(td(r.choice), td(pct(+r.cagr)), td(sPct(+r.max_drawdown), 'neg'), td(inr.format(+r.final_wealth)));
+      el.append(tr);
+    }
+  });
+  dash.draw('intervals-body', (el) => {
+    el.replaceChildren();
+    const g = dash.data('cash_intervals');
+    if (g.status !== 'ok') return;
+    const assets = ['CASH_0', 'LIQUIDCASE', 'GILT5YBEES', 'LTGILTBEES', 'GOLDBEES', 'SILVERBEES'];
+    for (const r of g.data) {
+      const tr = document.createElement('tr');
+      tr.append(td(r.entry), td(r.re_entry ? r.re_entry : (isTrue(r.open_at_end) ? 'still in cash' : '—')), td(num.format(+r.sessions_in_cash)));
+      for (const a of assets) { const v = +r[a]; tr.append(td(sPct(v), v < 0 ? 'neg' : v > 0 ? 'pos' : '')); }
+      el.append(tr);
+    }
+  });
+
+  // Brief
+  dash.draw('brief-status', cell('agents_run', 'status', word));
+  dash.draw('verified', cell('agents_run', 'verified', (v) => num.format(+v)));
+  dash.draw('rejected', cell('agents_run', 'rejected', (v) => num.format(+v)));
+  dash.draw('attempts', cell('agents_run', 'attempts', (v) => num.format(+v)));
+  dash.draw('cost', cell('agents_run', 'cost_usd', (v) => '$' + (+v).toFixed(4)));
+  const list = (id, field) => (el) => {
+    el.replaceChildren();
+    const g = dash.data(id);
+    if (g.status !== 'ok') return;
+    for (const r of g.data) { const li = document.createElement('li'); li.textContent = r[field]; el.append(li); }
+  };
+  dash.draw('brief-list', list('brief', 'sentence'));
+  dash.draw('caveats-list', list('caveats', 'caveat'));
+
+  dash.draw('runs-body', (el) => {
+    el.replaceChildren();
+    const g = dash.data('runs');
+    if (g.status !== 'ok') return;
+    for (const r of g.data) {
+      const tr = document.createElement('tr');
+      tr.append(td(r.run_id), td(r.kind, 'txt'), td(r.data_version || '—', 'txt'), td(r.as_of || '—', 'txt'), td(r.dry_run === '' ? '—' : r.dry_run, 'txt'), td(r.selected, 'txt'), td(r.git_commit, 'txt'));
+      el.append(tr);
+    }
+  });
+})();
+</script>
