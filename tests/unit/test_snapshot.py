@@ -283,3 +283,86 @@ def test_cli_argument_parsing(fake_root, monkeypatch, log):
     with pytest.raises(pytest.skip.Exception):
         cli.main(["snapshot", "--as-of", "2026-10-30", "--data-version", "v1", "--run-id", "x"])
     assert seen["as_of"] == "2026-10-30" and seen["data_version"] == "v1" and seen["run_id"] == "x"
+
+
+# --- T1: build_snapshots (frames computed once) equals build_snapshot -------------------------------------
+
+@pytest.fixture(scope="module")
+def every_day(inp):
+    """build_snapshot (the reference, inputs cut at each date) and build_snapshots on every session."""
+    days = list(inp.days)
+    slow = {d: sn.build_snapshot(inp, d, "v2", "abc1234") for d in days}
+    return slow, sn.build_snapshots(inp, days, "v2", "abc1234")
+
+
+def _same(a, b):
+    return json.dumps(a, sort_keys=True, allow_nan=False) == json.dumps(b, sort_keys=True, allow_nan=False)
+
+
+def test_build_snapshots_equals_build_snapshot_on_every_session(inp, log, every_day):
+    slow, fast = every_day
+    assert list(fast) == list(inp.days)
+    bad = [d.date() for d in inp.days if not _same(fast[d], slow[d])]
+    assert not bad, bad[:10]
+    # The cases are covered: reviews in both states, the split ex-dates, the gap, the membership change, the end.
+    states = {fast[d]["gate_if_reviewed_today"] for d in log.signal_date}
+    assert states == {"equity", "cash"} and fast[inp.days[-1]]["is_review_date"] is None
+    assert any(fast[d]["universe"]["members_without_close"] for d in inp.days)
+
+
+def test_build_snapshots_keeps_one_column_per_split_epoch(inp):
+    """Before a split's ex-date the snapshot sees closes not yet divided by it; from the ex-date on, divided. The
+    full frames keep both columns and pick by as_of (one fully adjusted table would rescale the past)."""
+    split = inp.actions[inp.actions.share_multiplier.ne(1)].iloc[-1]
+    d = inp.days[inp.days.get_loc(split.date) - 5]
+    ff = sn._full_frames(inp)
+    assert [c for _, c in ff.epochs[split.symbol]] == [f"{split.symbol}@0", f"{split.symbol}@1"]
+    assert ff.column(split.symbol, d) == f"{split.symbol}@0"
+    assert ff.column(split.symbol, split.date) == f"{split.symbol}@1"
+    early = ff.cl[f"{split.symbol}@0"].loc[:d]
+    late = ff.cl[f"{split.symbol}@1"].loc[:d]
+    assert np.allclose(early / late, split.share_multiplier) and not early.equals(late)
+
+
+@pytest.mark.parametrize("seed", [0, 1])
+def test_build_snapshots_ignores_planted_future(inp, log, every_day, seed):
+    """Full history scrambled after each date (prices, index, splits, a future-only symbol, a new membership):
+    build_snapshots on it equals build_snapshot on the clean inputs."""
+    slow, _ = every_day
+    splits = inp.actions[inp.actions.share_multiplier.ne(1)].date
+    dates = [log.signal_date.iloc[0], log.signal_date.iloc[8], log.signal_date.iloc[-1],
+             inp.days[inp.days.get_loc(log.signal_date.iloc[12]) + 3], inp.days[559], inp.days[560],
+             inp.days[501]] + [inp.days[inp.days.get_loc(s) + k] for s in splits for k in (-1, 0)]
+    for d in dates:
+        got = sn.build_snapshots(la.plant_future_signal_inputs(inp, d, seed), [d], "v2", "abc1234")[d]
+        assert _same(got, slow[d]), d
+
+
+def test_build_snapshots_refuses_like_build_snapshot(inp):
+    saturday = next(d for d in pd.date_range(inp.days[500], periods=7) if d.weekday() == 5)
+    with pytest.raises(sn.SnapshotDateError, match="not a session"):
+        sn.build_snapshots(inp, [inp.days[500], saturday])
+    d = inp.days[600]
+    no_closes = la.SignalInputs(inp.raw[inp.raw.date.ne(d)], inp.actions, inp.days, inp.bench, inp.membership)
+    with pytest.raises(sn.SnapshotDateError, match="no stock closes"):
+        sn.build_snapshots(no_closes, [d])
+    no_index = la.SignalInputs(inp.raw, inp.actions, inp.days, inp.bench.where(inp.bench.index != d), inp.membership)
+    with pytest.raises(sn.SnapshotDateError, match="NIFTY50"):
+        sn.build_snapshots(no_index, [d])
+    late = la.SignalInputs(inp.raw, inp.actions, inp.days, inp.bench, inp.membership.assign(
+        effective_date=inp.membership.effective_date.where(inp.membership.effective_date.ne(inp.days[0]), inp.days[5])))
+    with pytest.raises(sn.SnapshotDateError, match="no membership"):
+        sn.build_snapshots(late, [inp.days[2]])
+    assert sn.build_snapshots(inp, []) == {}
+
+
+def test_build_snapshots_with_a_member_gap(inp, log):
+    d = log.signal_date.iloc[5]
+    sym = sorted(sn.Membership(inp.membership).members_on(d))[0]
+    gap = la.SignalInputs(inp.raw[~(inp.raw.date.eq(d) & inp.raw.symbol.eq(sym))], inp.actions, inp.days,
+                          inp.bench, inp.membership)
+    near = [inp.days[inp.days.get_loc(d) + k] for k in (-1, 0, 1, 2)]
+    fast = sn.build_snapshots(gap, near, "v1", None)
+    for day in near:
+        assert _same(fast[day], sn.build_snapshot(gap, day, "v1", None)), day
+    assert fast[d]["universe"]["members_without_close"] == [sym]
