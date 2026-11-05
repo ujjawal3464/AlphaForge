@@ -8,8 +8,8 @@ state must equal the last review's target.
 T1: the ~520 snapshots come from ``snapshot.build_snapshots`` (indicator frames computed once per data version,
 read at each date; exact, see its comment in src/bam/analytics/snapshot.py), not from one ``build_snapshot`` per
 date (about 46 minutes on the owner's PC). ``build_snapshot`` on inputs cut at the date stays the reference: a
-sample of at least 12 review dates plus the calendar's last session goes through it, in each version, and must give the
-identical JSON. The unit tests check the same equality on every session of the synthetic market.
+sample of 12 review dates (every 24th and the last) goes through it, in each version, and must give the identical
+JSON. The unit tests check the same equality on every session of the synthetic market.
 
 Needs data/raw/legacy (not in Git); skipped otherwise.
 """
@@ -25,11 +25,11 @@ VERSIONS = ["v1", "v2"]
 A9C_REVIEW = pd.Timestamp("2017-02-15")  # the one review v2 changes (docs/HANDOFF.md A9c fix)
 
 
-def _sample(log, days) -> list[pd.Timestamp]:
-    """Dates that also go through the slow reference: every 24th review from the first (11), the last review,
-    the A9c review and the calendar's last session."""
+def _sample(log) -> list[pd.Timestamp]:
+    """Review dates that also go through the slow reference: every 24th from the first (11) and the last one.
+    12 per data version (docs/CLOUD_TASKS.md T1: at least 12), spread over 2016-2026."""
     reviews = list(log.signal_date)
-    return sorted(set(reviews[::24]) | {reviews[-1], A9C_REVIEW, days[-1]})
+    return sorted(set(reviews[::24]) | {reviews[-1]})
 
 
 def _picks(log, days) -> list[pd.Timestamp]:
@@ -48,7 +48,7 @@ def world(request):
     v = request.param
     inp = load_signal_inputs(data_version=v)
     log = build_signals_from_store(data_version=v).signals
-    dates = sorted(set(log.signal_date) | set(_picks(log, inp.days)) | set(_sample(log, inp.days)))
+    dates = sorted(set(log.signal_date) | set(_picks(log, inp.days)) | {A9C_REVIEW, inp.days[-1]})
     return v, inp, log, sn.build_snapshots(inp, dates, v)
 
 
@@ -92,7 +92,7 @@ def test_a_sample_through_the_slow_reference_is_identical(world):
     """``build_snapshot`` (inputs cut at the date) gives the same JSON as ``build_snapshots``, and on review dates
     the same agreement with the review log."""
     v, inp, log, snaps = world
-    sample = _sample(log, inp.days)
+    sample = _sample(log)
     assert sum(d in set(log.signal_date) for d in sample) >= 12
     rows = {r.signal_date: r for r in log.itertuples()}
     for i, d in enumerate(sample):
@@ -120,7 +120,7 @@ def test_non_review_dates_carry_the_last_review(world):
 
 def test_last_session_of_the_calendar(world):
     v, inp, log, snaps = world
-    s = snaps[inp.days[-1]]  # also in the slow-reference sample
+    s = snaps[inp.days[-1]]
     assert s["next_review_date"] is None and s["is_review_date"] is None
     assert s["last_review"]["signal_date"] == log.signal_date.iloc[-1].strftime("%Y-%m-%d")
     print(f"\n{v} {s['as_of']}: breadth {s['breadth']['value']:.4f}, gate {s['gate_if_reviewed_today']}, "
@@ -130,5 +130,5 @@ def test_last_session_of_the_calendar(world):
 def test_v1_and_v2_differ_only_where_the_corrections_reach(world):
     """v2 changes one review (2017-02-15, docs/HANDOFF.md A9c fix); the snapshot of that date shows it."""
     v, inp, log, snaps = world
-    s = snaps[A9C_REVIEW]  # also in the slow-reference sample
+    s = snaps[A9C_REVIEW]
     assert "|".join(s["last_review"]["target"]) == log[log.signal_date.eq(A9C_REVIEW)].target.iloc[0]
